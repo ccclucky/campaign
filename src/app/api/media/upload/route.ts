@@ -36,6 +36,22 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    const expectedType = formData.get("expectedType");
+    if (expectedType === "video" && mediaType !== "video") {
+      throw new AppError(
+        422,
+        "UNSUPPORTED_MEDIA_TYPE",
+        "视频上传区仅支持 MP4 或 WebM 格式的视频文件"
+      );
+    }
+    if (expectedType === "image" && mediaType !== "image") {
+      throw new AppError(
+        422,
+        "UNSUPPORTED_MEDIA_TYPE",
+        "图片上传区仅支持 JPG、PNG、WebP 或 SVG 格式的图片文件"
+      );
+    }
+
     if (file.size <= 0) {
       throw new AppError(422, "VALIDATION_ERROR", "上传文件不能为空");
     }

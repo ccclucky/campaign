@@ -8,6 +8,8 @@ import {
   ChevronUp,
   Copy,
   FileText,
+  Film,
+  Image as ImageIcon,
   Layers,
   LayoutTemplate,
   Plus,
@@ -204,10 +206,11 @@ export function WorkspaceEditor({
   const [interestSearch, setInterestSearch] = useState("");
   const [keywordInput, setKeywordInput] = useState("");
 
-  // 创意素材与文案/标题包弹窗
-  const [mediaFilter, setMediaFilter] = useState<"all" | "video" | "image">("all");
-  const [uploadingMedia, setUploadingMedia] = useState(false);
-  const mediaInputRef = useRef<HTMLInputElement | null>(null);
+  // 创意素材与文案/标题包弹窗（按原型严格区分视频与图片上传）
+  const [uploadingVideo, setUploadingVideo] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
   const [batchTextModalOpen, setBatchTextModalOpen] = useState(false);
   const [batchTextInput, setBatchTextInput] = useState("");
   const [saveTitleModalOpen, setSaveTitleModalOpen] = useState(false);
@@ -3042,91 +3045,51 @@ export function WorkspaceEditor({
                     />
                   </FormRow>
 
-                  <FormRow
-                    label="素材列表"
-                    required
-                    hint={`已选 ${currentCreative.assetIds.length} / 50`}
-                    alignTop
-                  >
-                    <div className="space-y-2.5">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
-                          {(
-                            [
-                              ["all", "全部素材"],
-                              ["video", "视频"],
-                              ["image", "图片"],
-                            ] as const
-                          ).map(([fKey, fLabel]) => (
-                            <button
-                              key={fKey}
-                              type="button"
-                              onClick={() => setMediaFilter(fKey)}
-                              className={`h-7 rounded-md border px-2.5 text-xs font-medium transition ${
-                                mediaFilter === fKey
-                                  ? "border-[#1668E3] bg-[#EFF6FF] text-[#1668E3]"
-                                  : "border-slate-200 bg-white text-slate-600 hover:border-slate-300"
-                              }`}
-                            >
-                              {fLabel}
-                            </button>
-                          ))}
-                        </div>
-                        <div className="flex items-center gap-2">
-                          <input
-                            ref={mediaInputRef}
-                            type="file"
-                            accept="image/jpeg,image/png,image/webp,image/svg+xml,video/mp4,video/webm"
-                            className="hidden"
-                            onChange={async (e) => {
-                              const file = e.target.files?.[0];
-                              if (!file) return;
-                              setUploadingMedia(true);
-                              try {
-                                const uploaded = await uploadMediaAsset(file);
-                                updateDraft((prev) => ({
-                                  ...prev,
-                                  creatives: prev.creatives.map((c, i) =>
-                                    i === safeCreativeIdx &&
-                                    c.assetIds.length < 50
-                                      ? {
-                                          ...c,
-                                          assetIds: [...c.assetIds, uploaded.id],
-                                        }
-                                      : c
-                                  ),
-                                }));
-                                showToast(`素材「${uploaded.name}」已上传并选中`);
-                              } catch (err) {
-                                showToast(
-                                  err instanceof Error ? err.message : "上传失败"
-                                );
-                              } finally {
-                                setUploadingMedia(false);
-                                if (mediaInputRef.current)
-                                  mediaInputRef.current.value = "";
-                              }
-                            }}
-                          />
-                          <button
-                            type="button"
-                            disabled={uploadingMedia}
-                            onClick={() => mediaInputRef.current?.click()}
-                            className="inline-flex h-7 items-center gap-1 rounded-md border border-[#1668E3] bg-[#EFF6FF] px-2.5 text-xs font-medium text-[#1668E3] transition hover:bg-[#DBEAFE] disabled:opacity-50"
-                          >
-                            <UploadCloud className="h-3.5 w-3.5" />
-                            {uploadingMedia ? "上传中..." : "上传本地素材"}
-                          </button>
-                        </div>
-                      </div>
+                  {(() => {
+                    const videoAssets = masterData.mediaAssets.filter(
+                      (a) => a.type === "video"
+                    );
+                    const imageAssets = masterData.mediaAssets.filter(
+                      (a) => a.type === "image"
+                    );
+                    const selectedVideoCount = currentCreative.assetIds.filter(
+                      (id) => videoAssets.some((v) => v.id === id)
+                    ).length;
+                    const selectedImageCount = currentCreative.assetIds.filter(
+                      (id) => imageAssets.some((img) => img.id === id)
+                    ).length;
 
-                      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-                        {masterData.mediaAssets
-                          .filter(
-                            (a) =>
-                              mediaFilter === "all" || a.type === mediaFilter
-                          )
-                          .map((asset) => {
+                    const toggleAssetSelection = (assetId: string) => {
+                      updateDraft((prev) => ({
+                        ...prev,
+                        creatives: prev.creatives.map((c, i) => {
+                          if (i !== safeCreativeIdx) return c;
+                          const exists = c.assetIds.includes(assetId);
+                          if (!exists && c.assetIds.length >= 50) {
+                            showToast("视频、图片总共最多选择 50 个素材");
+                            return c;
+                          }
+                          return {
+                            ...c,
+                            assetIds: exists
+                              ? c.assetIds.filter((id) => id !== assetId)
+                              : [...c.assetIds, assetId],
+                          };
+                        }),
+                      }));
+                    };
+
+                    const renderAssetGrid = (
+                      items: typeof masterData.mediaAssets,
+                      emptyHint: string
+                    ) =>
+                      items.length === 0 ? (
+                        <div className="rounded-md border border-dashed border-slate-200 bg-slate-50/50 py-6 text-center text-xs text-slate-400">
+                          {emptyHint}
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                          {items.map((asset) => {
                             const selected = currentCreative.assetIds.includes(
                               asset.id
                             );
@@ -3134,27 +3097,7 @@ export function WorkspaceEditor({
                             return (
                               <div
                                 key={asset.id}
-                                onClick={() =>
-                                  updateDraft((prev) => ({
-                                    ...prev,
-                                    creatives: prev.creatives.map((c, i) => {
-                                      if (i !== safeCreativeIdx) return c;
-                                      const exists = c.assetIds.includes(
-                                        asset.id
-                                      );
-                                      if (!exists && c.assetIds.length >= 50)
-                                        return c;
-                                      return {
-                                        ...c,
-                                        assetIds: exists
-                                          ? c.assetIds.filter(
-                                              (id) => id !== asset.id
-                                            )
-                                          : [...c.assetIds, asset.id],
-                                      };
-                                    }),
-                                  }))
-                                }
+                                onClick={() => toggleAssetSelection(asset.id)}
                                 className={`cursor-pointer overflow-hidden rounded-md border bg-white text-left transition ${
                                   selected
                                     ? "border-[#1668E3] ring-1 ring-[#1668E3]"
@@ -3162,12 +3105,22 @@ export function WorkspaceEditor({
                                 }`}
                               >
                                 <div className="relative h-20 w-full bg-slate-100">
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                                  <img
-                                    src={asset.coverUrl}
-                                    alt={asset.name}
-                                    className="h-full w-full object-cover"
-                                  />
+                                  {asset.type === "video" && isCustom ? (
+                                    <video
+                                      src={asset.fileUrl}
+                                      muted
+                                      playsInline
+                                      preload="metadata"
+                                      className="h-full w-full object-cover"
+                                    />
+                                  ) : (
+                                    /* eslint-disable-next-line @next/next/no-img-element */
+                                    <img
+                                      src={asset.coverUrl}
+                                      alt={asset.name}
+                                      className="h-full w-full object-cover"
+                                    />
+                                  )}
                                   <span className="absolute top-1.5 left-1.5 rounded bg-black/60 px-1.5 py-0.5 font-mono text-[10px] font-medium text-white">
                                     {asset.aspectRatio}
                                     {asset.durationSec
@@ -3232,9 +3185,177 @@ export function WorkspaceEditor({
                               </div>
                             );
                           })}
-                      </div>
-                    </div>
-                  </FormRow>
+                        </div>
+                      );
+
+                    return (
+                      <>
+                        <div className="rounded-md border border-slate-200/80 bg-slate-50/70 px-3.5 py-2 text-[11.5px] leading-relaxed text-slate-500">
+                          <div>
+                            视频、图片和轮播图组总共最多上传 50 个，当前已选（
+                            <strong className="font-mono text-slate-800 tabular-nums">
+                              {currentCreative.assetIds.length} / 50
+                            </strong>
+                            ）个
+                          </div>
+                          <div className="mt-0.5 text-slate-400">
+                            如果选中的视频宽高比或者分辨率不符合 TikTok 的要求，系统会自动修复，但会默认选第一个封面且需要一些修复时间
+                          </div>
+                        </div>
+
+                        <FormRow
+                          label="视频"
+                          required
+                          hint={`已选 ${selectedVideoCount} 个`}
+                          alignTop
+                        >
+                          <div className="space-y-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                                <Film className="h-3.5 w-3.5 text-slate-400" />
+                                支持 MP4、WebM 格式本地视频（上限 20MB）
+                              </span>
+                              <div>
+                                <input
+                                  ref={videoInputRef}
+                                  type="file"
+                                  accept="video/mp4,video/webm"
+                                  className="hidden"
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    setUploadingVideo(true);
+                                    try {
+                                      const uploaded = await uploadMediaAsset(
+                                        file,
+                                        { expectedType: "video" }
+                                      );
+                                      updateDraft((prev) => ({
+                                        ...prev,
+                                        creatives: prev.creatives.map((c, i) =>
+                                          i === safeCreativeIdx &&
+                                          c.assetIds.length < 50
+                                            ? {
+                                                ...c,
+                                                assetIds: [
+                                                  ...c.assetIds,
+                                                  uploaded.id,
+                                                ],
+                                              }
+                                            : c
+                                        ),
+                                      }));
+                                      showToast(
+                                        `视频「${uploaded.name}」已上传并选中`
+                                      );
+                                    } catch (err) {
+                                      showToast(
+                                        err instanceof Error
+                                          ? err.message
+                                          : "视频上传失败"
+                                      );
+                                    } finally {
+                                      setUploadingVideo(false);
+                                      if (videoInputRef.current)
+                                        videoInputRef.current.value = "";
+                                    }
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  disabled={uploadingVideo}
+                                  onClick={() => videoInputRef.current?.click()}
+                                  className="inline-flex h-7 items-center gap-1 rounded-md border border-[#1668E3] bg-[#EFF6FF] px-2.5 text-xs font-medium text-[#1668E3] transition hover:bg-[#DBEAFE] disabled:opacity-50"
+                                >
+                                  <UploadCloud className="h-3.5 w-3.5" />
+                                  {uploadingVideo ? "上传视频中..." : "添加视频素材"}
+                                </button>
+                              </div>
+                            </div>
+                            {renderAssetGrid(
+                              videoAssets,
+                              "暂无视频素材，请点击「添加视频素材」上传本地视频"
+                            )}
+                          </div>
+                        </FormRow>
+
+                        <FormRow
+                          label="图片"
+                          hint={`已选 ${selectedImageCount} 个`}
+                          alignTop
+                        >
+                          <div className="space-y-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-1.5 text-xs text-slate-500">
+                                <ImageIcon className="h-3.5 w-3.5 text-slate-400" />
+                                支持 JPG、PNG、WebP、SVG 格式本地图片（上限 20MB）
+                              </span>
+                              <div>
+                                <input
+                                  ref={imageInputRef}
+                                  type="file"
+                                  accept="image/jpeg,image/png,image/webp,image/svg+xml"
+                                  className="hidden"
+                                  onChange={async (e) => {
+                                    const file = e.target.files?.[0];
+                                    if (!file) return;
+                                    setUploadingImage(true);
+                                    try {
+                                      const uploaded = await uploadMediaAsset(
+                                        file,
+                                        { expectedType: "image" }
+                                      );
+                                      updateDraft((prev) => ({
+                                        ...prev,
+                                        creatives: prev.creatives.map((c, i) =>
+                                          i === safeCreativeIdx &&
+                                          c.assetIds.length < 50
+                                            ? {
+                                                ...c,
+                                                assetIds: [
+                                                  ...c.assetIds,
+                                                  uploaded.id,
+                                                ],
+                                              }
+                                            : c
+                                        ),
+                                      }));
+                                      showToast(
+                                        `图片「${uploaded.name}」已上传并选中`
+                                      );
+                                    } catch (err) {
+                                      showToast(
+                                        err instanceof Error
+                                          ? err.message
+                                          : "图片上传失败"
+                                      );
+                                    } finally {
+                                      setUploadingImage(false);
+                                      if (imageInputRef.current)
+                                        imageInputRef.current.value = "";
+                                    }
+                                  }}
+                                />
+                                <button
+                                  type="button"
+                                  disabled={uploadingImage}
+                                  onClick={() => imageInputRef.current?.click()}
+                                  className="inline-flex h-7 items-center gap-1 rounded-md border border-[#1668E3] bg-[#EFF6FF] px-2.5 text-xs font-medium text-[#1668E3] transition hover:bg-[#DBEAFE] disabled:opacity-50"
+                                >
+                                  <UploadCloud className="h-3.5 w-3.5" />
+                                  {uploadingImage ? "上传图片中..." : "添加图片素材"}
+                                </button>
+                              </div>
+                            </div>
+                            {renderAssetGrid(
+                              imageAssets,
+                              "暂无图片素材，请点击「添加图片素材」上传本地图片"
+                            )}
+                          </div>
+                        </FormRow>
+                      </>
+                    );
+                  })()}
 
                   <FormRow
                     label="文案设置"

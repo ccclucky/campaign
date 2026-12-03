@@ -204,7 +204,11 @@ interface WorkspaceState {
 
   uploadMediaAsset: (
     file: File,
-    options?: { name?: string; aspectRatio?: string }
+    options?: {
+      name?: string;
+      aspectRatio?: string;
+      expectedType?: "video" | "image";
+    }
   ) => Promise<MediaAssetItem>;
   deleteMediaAsset: (id: string) => Promise<void>;
 
@@ -657,6 +661,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => ({
     formData.append("file", file);
     if (options?.name) formData.append("name", options.name);
     if (options?.aspectRatio) formData.append("aspectRatio", options.aspectRatio);
+    if (options?.expectedType) formData.append("expectedType", options.expectedType);
 
     const response = await fetch("/api/media/upload", {
       method: "POST",

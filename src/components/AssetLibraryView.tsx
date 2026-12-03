@@ -50,7 +50,8 @@ export function AssetLibraryView({ onBackToEditor }: AssetLibraryViewProps) {
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
 
   const packages = useWorkspaceStore((s) => s.packages);
   const templates = useWorkspaceStore((s) => s.templates);
@@ -100,18 +101,22 @@ export function AssetLibraryView({ onBackToEditor }: AssetLibraryViewProps) {
     setErrorMessage(err instanceof Error ? err.message : "操作失败，请稍后重试");
   }
 
-  async function handleFileUpload(file: File | undefined) {
+  async function handleFileUpload(
+    file: File | undefined,
+    expectedType?: "video" | "image"
+  ) {
     if (!file) return;
     setUploading(true);
     setErrorMessage(null);
     try {
-      const created = await uploadMediaAsset(file);
+      const created = await uploadMediaAsset(file, { expectedType });
       notify(`素材「${created.name}」已上传至个人资产库`);
     } catch (err) {
       notifyError(err);
     } finally {
       setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
+      if (videoInputRef.current) videoInputRef.current.value = "";
+      if (imageInputRef.current) imageInputRef.current.value = "";
     }
   }
 
@@ -560,20 +565,39 @@ export function AssetLibraryView({ onBackToEditor }: AssetLibraryViewProps) {
               支持 JPG、PNG、WebP、SVG、MP4、WebM，单文件上限 20MB（本地模式自动持久化至安全存储）
             </div>
             <input
-              ref={fileInputRef}
+              ref={videoInputRef}
               type="file"
-              accept="image/jpeg,image/png,image/webp,image/svg+xml,video/mp4,video/webm"
+              accept="video/mp4,video/webm"
               className="hidden"
-              onChange={(e) => void handleFileUpload(e.target.files?.[0])}
+              onChange={(e) => void handleFileUpload(e.target.files?.[0], "video")}
             />
-            <button
-              type="button"
-              disabled={uploading}
-              onClick={() => fileInputRef.current?.click()}
-              className="mt-3 h-8 rounded-md bg-[#1668E3] px-4 text-xs font-medium text-white transition hover:bg-[#0F56C4] disabled:opacity-50"
-            >
-              {uploading ? "上传中..." : "选择本地素材上传"}
-            </button>
+            <input
+              ref={imageInputRef}
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/svg+xml"
+              className="hidden"
+              onChange={(e) => void handleFileUpload(e.target.files?.[0], "image")}
+            />
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                disabled={uploading}
+                onClick={() => videoInputRef.current?.click()}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-[#1668E3] px-4 text-xs font-medium text-white transition hover:bg-[#0F56C4] disabled:opacity-50"
+              >
+                <Film className="h-3.5 w-3.5" />
+                {uploading ? "上传中..." : "上传本地视频"}
+              </button>
+              <button
+                type="button"
+                disabled={uploading}
+                onClick={() => imageInputRef.current?.click()}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#1668E3] bg-[#EFF6FF] px-4 text-xs font-medium text-[#1668E3] transition hover:bg-[#DBEAFE] disabled:opacity-50"
+              >
+                <ImageIcon className="h-3.5 w-3.5" />
+                {uploading ? "上传中..." : "上传本地图片"}
+              </button>
+            </div>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
@@ -585,12 +609,22 @@ export function AssetLibraryView({ onBackToEditor }: AssetLibraryViewProps) {
                   className="overflow-hidden rounded-lg border border-slate-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.03)]"
                 >
                   <div className="relative h-36 bg-slate-100">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={asset.coverUrl}
-                      alt={asset.name}
-                      className="h-full w-full object-cover"
-                    />
+                    {asset.type === "video" && isCustom ? (
+                      <video
+                        src={asset.fileUrl}
+                        muted
+                        playsInline
+                        preload="metadata"
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={asset.coverUrl}
+                        alt={asset.name}
+                        className="h-full w-full object-cover"
+                      />
+                    )}
                     <span className="absolute top-2 left-2 inline-flex items-center gap-1 rounded bg-slate-900/75 px-2 py-0.5 text-[10.5px] font-medium text-white">
                       {asset.type === "video" ? (
                         <Film className="h-3 w-3" />
