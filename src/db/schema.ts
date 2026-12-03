@@ -7,9 +7,15 @@ import {
   boolean,
   timestamp,
   jsonb,
+  doublePrecision,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
-import type { WorkspaceDraftPayload } from "@/contracts/ad-creator";
+import type {
+  Platform,
+  SplitRules,
+  WorkspaceDraftPayload,
+} from "@/contracts/ad-creator";
+import type { ValidationMessage } from "@/domain/adapters/types";
 
 export const users = pgTable("users", {
   id: uuid("id").defaultRandom().primaryKey(),
@@ -164,6 +170,149 @@ export const adDrafts = pgTable(
   ]
 );
 
+// ================= 正式批量任务、广告三层与跨平台分发五表 =================
+
+export const adTasks = pgTable(
+  "ad_tasks",
+  {
+    id: uuid("id").defaultRandom().primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    clientRequestId: text("client_request_id").notNull(),
+    mode: text("mode").notNull(), // 'create' | 'append'
+    targetCampaignId: uuid("target_campaign_id"),
+    platforms: jsonb("platforms").$type<Platform[]>().notNull(),
+    splitRules: jsonb("split_rules").$type<SplitRules>().notNull(),
+    campaignsCount: integer("campaigns_count").notNull(),
+    adGroupsCount: integer("ad_groups_count").notNull(),
+    adsCount: integer("ads_count").notNull(),
+    totalDeploymentsAdsCount: integer("total_deployments_ads_count").notNull(),
+    status: text("status").notNull().default("completed"),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .defaultNow()
+      .notNull(),
+  },
+  (table) => [
+    uniqueIndex("ad_tasks_user_client_request_idx").on(
+      table.userId,
+      table.clientRequestId
+    ),
+  ]
+);
+
+export const campaigns = pgTable("campaigns", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  taskId: uuid("task_id")
+    .notNull()
+    .references(() => adTasks.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  objective: text("objective").notNull(),
+  campaignType: text("campaign_type").notNull(),
+  budgetMode: text("budget_mode").notNull(), // 'cbo' | 'abo'
+  cboBudgetType: text("cbo_budget_type"),
+  cboBudgetAmount: doublePrecision("cbo_budget_amount"),
+  extensions: jsonb("extensions")
+    .$type<Record<string, unknown>>()
+    .notNull()
+    .default({}),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export const adGroups = pgTable("ad_groups", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  taskId: uuid("task_id")
+    .notNull()
+    .references(() => adTasks.id, { onDelete: "cascade" }),
+  campaignId: uuid("campaign_id")
+    .notNull()
+    .references(() => campaigns.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  regionSnapshot: jsonb("region_snapshot")
+    .$type<Record<string, unknown>>()
+    .notNull(),
+  targetingSnapshot: jsonb("targeting_snapshot")
+    .$type<Record<string, unknown>>()
+    .notNull(),
+  placementSnapshot: jsonb("placement_snapshot")
+    .$type<Record<string, unknown>>()
+    .notNull(),
+  biddingSnapshot: jsonb("bidding_snapshot")
+    .$type<Record<string, unknown>>()
+    .notNull(),
+  budgetMaskedByCbo: boolean("budget_masked_by_cbo").notNull().default(false),
+  effectiveBudgetType: text("effective_budget_type"),
+  effectiveBudgetAmount: doublePrecision("effective_budget_amount"),
+  extensions: jsonb("extensions")
+    .$type<Record<string, unknown>>()
+    .notNull()
+    .default({}),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export const ads = pgTable("ads", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  taskId: uuid("task_id")
+    .notNull()
+    .references(() => adTasks.id, { onDelete: "cascade" }),
+  adGroupId: uuid("ad_group_id")
+    .notNull()
+    .references(() => adGroups.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  creativeSnapshot: jsonb("creative_snapshot")
+    .$type<Record<string, unknown>>()
+    .notNull(),
+  trackingSnapshot: jsonb("tracking_snapshot")
+    .$type<Record<string, unknown>>()
+    .notNull(),
+  extensions: jsonb("extensions")
+    .$type<Record<string, unknown>>()
+    .notNull()
+    .default({}),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
+export const platformDeployments = pgTable("platform_deployments", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  taskId: uuid("task_id")
+    .notNull()
+    .references(() => adTasks.id, { onDelete: "cascade" }),
+  adGroupId: uuid("ad_group_id")
+    .notNull()
+    .references(() => adGroups.id, { onDelete: "cascade" }),
+  platform: text("platform").notNull(), // 'tiktok' | 'meta'
+  adAccountId: text("ad_account_id").notNull(),
+  identityId: text("identity_id").notNull(),
+  pixelId: text("pixel_id"),
+  adCount: integer("ad_count").notNull(),
+  validationStatus: text("validation_status").notNull(), // 'pass' | 'warning' | 'error'
+  validationMessages: jsonb("validation_messages")
+    .$type<ValidationMessage[]>()
+    .notNull()
+    .default([]),
+  deployedAt: timestamp("deployed_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
 export type UserRecord = typeof users.$inferSelect;
 export type AdAccountRecord = typeof adAccounts.$inferSelect;
 export type IdentityRecord = typeof identities.$inferSelect;
@@ -174,3 +323,8 @@ export type RegionGroupRecord = typeof regionGroups.$inferSelect;
 export type TargetingPackageRecord = typeof targetingPackages.$inferSelect;
 export type CreativeGroupRecord = typeof creativeGroups.$inferSelect;
 export type AdDraftRecord = typeof adDrafts.$inferSelect;
+export type AdTaskRecord = typeof adTasks.$inferSelect;
+export type CampaignRecord = typeof campaigns.$inferSelect;
+export type AdGroupRecord = typeof adGroups.$inferSelect;
+export type AdRecord = typeof ads.$inferSelect;
+export type PlatformDeploymentRecord = typeof platformDeployments.$inferSelect;

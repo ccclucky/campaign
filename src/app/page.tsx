@@ -6,6 +6,9 @@ import { AuthModal, type AuthUser } from "@/components/AuthModal";
 import { OnboardingModal } from "@/components/OnboardingModal";
 import { EntryModal } from "@/components/EntryModal";
 import { WorkspaceEditor } from "@/components/WorkspaceEditor";
+import { SplitRulesModal } from "@/components/SplitRulesModal";
+import { PreviewDemoView } from "@/components/PreviewDemoView";
+import { TaskHistoryView } from "@/components/TaskHistoryView";
 import {
   useWorkspaceStore,
   type ActiveDraftEnvelope,
@@ -41,11 +44,19 @@ export default function HomePage() {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [entryModalOpen, setEntryModalOpen] = useState(false);
+  const [splitModalOpen, setSplitModalOpen] = useState(false);
+  const [activeView, setActiveView] = useState<
+    "workspace" | "preview" | "history"
+  >("workspace");
+  const [lastCreatedTaskId, setLastCreatedTaskId] = useState<string | null>(
+    null
+  );
   const [loading, setLoading] = useState(true);
   const [hasServerDraft, setHasServerDraft] = useState(false);
 
   const hydrate = useWorkspaceStore((s) => s.hydrate);
   const quota = useWorkspaceStore((s) => s.quota);
+  const draft = useWorkspaceStore((s) => s.draft);
   const existingCampaigns = useWorkspaceStore((s) => s.existingCampaigns);
   const updateDraft = useWorkspaceStore((s) => s.updateDraft);
 
@@ -86,28 +97,40 @@ export default function HomePage() {
       suppressUnauthorizedEvent: true,
     });
     setUser(null);
+    setActiveView("workspace");
     setAuthModalOpen(true);
   }
+
+  const effectiveBudgetMode =
+    draft.entry.mode === "append" && draft.entry.targetCampaignSnapshot
+      ? draft.entry.targetCampaignSnapshot.budgetMode
+      : draft.campaign.budgetMode;
 
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
         <div className="mx-auto flex max-w-[1440px] items-center justify-between px-4 py-3 lg:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white">
-              BA
-            </div>
-            <div>
-              <h1 className="text-base font-semibold text-slate-900">
-                跨平台广告批量创建工作台
-              </h1>
-              <p className="text-xs text-slate-500">
-                Bulk Ad Creator · TikTok &amp; Meta
-              </p>
-            </div>
+            <button
+              type="button"
+              onClick={() => setActiveView("workspace")}
+              className="flex items-center gap-3 text-left"
+            >
+              <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white">
+                BA
+              </div>
+              <div>
+                <h1 className="text-base font-semibold text-slate-900">
+                  跨平台广告批量创建工作台
+                </h1>
+                <p className="text-xs text-slate-500">
+                  Bulk Ad Creator · TikTok &amp; Meta
+                </p>
+              </div>
+            </button>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             {user && (
               <>
                 <button
@@ -116,6 +139,21 @@ export default function HomePage() {
                   className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
                 >
                   创建入口
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setActiveView(
+                      activeView === "history" ? "workspace" : "history"
+                    )
+                  }
+                  className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
+                    activeView === "history"
+                      ? "border-indigo-600 bg-indigo-50 text-indigo-700"
+                      : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"
+                  }`}
+                >
+                  历史任务
                 </button>
                 <div className="hidden rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-700 sm:block">
                   本月配额{" "}
@@ -156,7 +194,28 @@ export default function HomePage() {
             正在加载独立工作区与活跃草稿...
           </div>
         ) : user ? (
-          <WorkspaceEditor onOpenEntryModal={() => setEntryModalOpen(true)} />
+          activeView === "preview" ? (
+            <PreviewDemoView
+              onBackToEditor={() => setActiveView("workspace")}
+              onSubmitSuccess={(taskId) => {
+                setLastCreatedTaskId(taskId);
+                setActiveView("history");
+                void loadWorkspace();
+              }}
+            />
+          ) : activeView === "history" ? (
+            <TaskHistoryView
+              initialSelectedTaskId={lastCreatedTaskId}
+              onBackToEditor={() => setActiveView("workspace")}
+            />
+          ) : (
+            <WorkspaceEditor
+              onOpenEntryModal={() => setEntryModalOpen(true)}
+              onOpenSplitModal={() => setSplitModalOpen(true)}
+              onEnterPreview={() => setActiveView("preview")}
+              onOpenHistory={() => setActiveView("history")}
+            />
+          )
         ) : null}
       </main>
 
@@ -181,7 +240,10 @@ export default function HomePage() {
         existingCampaigns={existingCampaigns}
         quota={quota}
         onClose={() => setEntryModalOpen(false)}
-        onResumeLastDraft={() => setEntryModalOpen(false)}
+        onResumeLastDraft={() => {
+          setEntryModalOpen(false);
+          setActiveView("workspace");
+        }}
         onStartCreate={({ objective, campaignType }) => {
           updateDraft((prev) => ({
             ...prev,
@@ -197,6 +259,7 @@ export default function HomePage() {
             },
           }));
           setEntryModalOpen(false);
+          setActiveView("workspace");
         }}
         onStartAppend={(campaign) => {
           updateDraft((prev) => ({
@@ -220,6 +283,21 @@ export default function HomePage() {
             },
           }));
           setEntryModalOpen(false);
+          setActiveView("workspace");
+        }}
+      />
+
+      <SplitRulesModal
+        open={splitModalOpen}
+        mode={draft.entry.mode}
+        effectiveBudgetMode={effectiveBudgetMode}
+        splitRules={draft.splitRules}
+        onClose={() => setSplitModalOpen(false)}
+        onSave={(nextRules) => {
+          updateDraft((prev) => ({
+            ...prev,
+            splitRules: nextRules,
+          }));
         }}
       />
     </div>

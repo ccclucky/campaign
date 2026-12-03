@@ -117,6 +117,83 @@ CREATE TABLE IF NOT EXISTS ad_drafts (
 CREATE UNIQUE INDEX IF NOT EXISTS ad_drafts_one_active_per_user_idx
   ON ad_drafts (user_id)
   WHERE is_active = true;
+
+CREATE TABLE IF NOT EXISTS ad_tasks (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  client_request_id text NOT NULL,
+  mode text NOT NULL,
+  target_campaign_id uuid,
+  platforms jsonb NOT NULL,
+  split_rules jsonb NOT NULL,
+  campaigns_count integer NOT NULL,
+  ad_groups_count integer NOT NULL,
+  ads_count integer NOT NULL,
+  total_deployments_ads_count integer NOT NULL,
+  status text NOT NULL DEFAULT 'completed',
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS ad_tasks_user_client_request_idx
+  ON ad_tasks (user_id, client_request_id);
+
+CREATE TABLE IF NOT EXISTS campaigns (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  task_id uuid NOT NULL REFERENCES ad_tasks(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  objective text NOT NULL,
+  campaign_type text NOT NULL,
+  budget_mode text NOT NULL,
+  cbo_budget_type text,
+  cbo_budget_amount double precision,
+  extensions jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS ad_groups (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  task_id uuid NOT NULL REFERENCES ad_tasks(id) ON DELETE CASCADE,
+  campaign_id uuid NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  region_snapshot jsonb NOT NULL,
+  targeting_snapshot jsonb NOT NULL,
+  placement_snapshot jsonb NOT NULL,
+  bidding_snapshot jsonb NOT NULL,
+  budget_masked_by_cbo boolean NOT NULL DEFAULT false,
+  effective_budget_type text,
+  effective_budget_amount double precision,
+  extensions jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS ads (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  task_id uuid NOT NULL REFERENCES ad_tasks(id) ON DELETE CASCADE,
+  ad_group_id uuid NOT NULL REFERENCES ad_groups(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  creative_snapshot jsonb NOT NULL,
+  tracking_snapshot jsonb NOT NULL,
+  extensions jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS platform_deployments (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  task_id uuid NOT NULL REFERENCES ad_tasks(id) ON DELETE CASCADE,
+  ad_group_id uuid NOT NULL REFERENCES ad_groups(id) ON DELETE CASCADE,
+  platform text NOT NULL,
+  ad_account_id text NOT NULL,
+  identity_id text NOT NULL,
+  pixel_id text,
+  ad_count integer NOT NULL,
+  validation_status text NOT NULL,
+  validation_messages jsonb NOT NULL DEFAULT '[]'::jsonb,
+  deployed_at timestamptz NOT NULL DEFAULT now()
+);
 `;
 
 export async function createTestDb(): Promise<TestDbContext> {
