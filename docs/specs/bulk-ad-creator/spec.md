@@ -84,10 +84,10 @@
   3. **跨平台插件适配层**：定义统一 `PlatformAdapter` 契约（含 `capabilities`、`extraFieldsSchema`、`validate(adGroup, channelBinding)`、`transform(adGroup, channelBinding)`）与平台注册中心，首期注册完整的 `TikTokAdapter` 与轻量演示 `MetaAdapter`。
   4. **持久化与媒体存储模块**：主数据提供幂等 Seed 脚本（`onConflictDoNothing`）；媒体文件绝不入库，预置素材由静态资源目录托管，新增上传经由带 Cookie 鉴权、体积限制与 MIME 白名单的客户端直传 Token 写入 Vercel Blob（未配置 Token 时自动降级为仅使用预置素材库）。查询 `media_assets` 严格限定 `user_id IS NULL OR user_id = current_user_id`，P1 删除/编辑仅允许操作 `user_id = current_user_id`（禁止改动全局预置素材）。
 
-### 2. 数据模型与 Schema 决策（15 张分层表）
+### 2. 数据模型与 Schema 决策（16 张分层表）
 - **登录用户层**：`users`（含 `username` 唯一约束、`password_hash`、`monthly_quota` 默认 `300`、`onboarding_completed` `boolean` 默认 `false`——「一键体验」访客创建时直接置为 `true`，手动新注册登录用户在完成或跳过引导弹窗后置为 `true`）。
 - **全局基础主数据层（只读共享）**：`ad_accounts`、`identities`（关联 `ad_account_id` 与 `platform`）、`products`、`pixels`（统一外键 `ad_account_id`）、`media_assets`（可空 `user_id`，空为全局预置共享素材，非空为登录用户自传素材；仅存 `file_url`、`cover_url`、`aspect_ratio`、`duration_sec` 等元数据）。
-- **用户级独立常用包层（按 `user_id` 隔离、平台无关）**：`region_groups`、`targeting_packages`（含 `extensions` `jsonb`）、`creative_groups`（含 `extensions` `jsonb`）。
+- **用户级独立常用包层（按 `user_id` 隔离、平台无关）**：`region_groups`、`targeting_packages`（含强类型 `extensions` `jsonb`，承载自定义人群、兴趣关键词、购买意向、视频/创作者/话题互动、Pangle 流量包、系统版本、设备机型、网络环境、运营商/ISP 与设备价格区间）、`creative_groups`（含强类型 `extensions` `jsonb`，承载多条文案、目标页直达链接优先、即时体验页面、动态优选 CTA 与展示监测 URL）、`ad_title_packages`（标题包，按 `user_id` 隔离，支持「保存为标题包」与「选文案」导入）。
 - **草稿与批量任务层（按 `user_id` 隔离）**：
   - `ad_drafts`：含 `is_active`（建 PostgreSQL 部分唯一索引 `UNIQUE (user_id) WHERE is_active = true`，从数据库层确保单登录用户至多 1 条活跃工作草稿）、`is_template`、`payload` (`jsonb`)、`version`（递增乐观锁）。
   - `ad_tasks`：含 `client_request_id`（与 `user_id` 建联合唯一索引用于提交幂等）、`mode` (`create`/`append`)、`target_campaign_id`、`split_rules` (`jsonb`) 与三层计数。
@@ -181,7 +181,7 @@
 以下能力明确不纳入本次实现范围：
 - 调用真实的 TikTok Marketing API、Meta Marketing API 或 Google Ads API 执行真实外部广告投递与扣费；
 - 真实 OAuth 第三方广告账户授权流与实时主数据同步；
-- 原型中长尾低频字段的深度联动（200+ 国家全量批量导入解析、运营商/ISP/具体设备机型级联字典、Pangle 媒体屏蔽列表、视频自动修复转码流水线、Spark Ads 外部帖子实时拉取）；
+- 200+ 国家全量批量导入解析与真实视频自动修复转码流水线、Spark Ads 外部帖子实时拉取；
 - 广告投放后的实时消耗报表、归因数据分析与自动优化规则引擎；
 - 复杂的多角色企业组织架构（RBAC 权限树、部门/团队审批流、邮箱验证与找回密码）。
 
@@ -189,7 +189,8 @@
 
 ## 补充说明（Further Notes）
 
-- **P0 / P1 实施优先级**：
-  - **P0（必须完整交付）**：轻量登录与「一键体验」访客工作区、新登录用户模拟数据引导弹窗（基于 `onboarding_completed` 持久化）、创建入口（新建 / 已有推广系列追加）、顶部多渠道「基础设置」、9 大区块多 Tab 配置与单飞串行乐观锁防抖自动存草稿、常用包保存与 Copy-on-Load 导入、纯函数三层组合编译器与「编辑拆分规则」弹窗、「预览演示」分渠道成品卡片网格（含逻辑广告组粒度单卡剔除、双平台兼容校验与 `error` 阻断、月度配额硬拦截）、交互式事务（含用户行锁）幂等落库、历史任务列表与精确详情回看、以及 Vercel 线上部署。
-  - **P1（核心闭环稳固后的增强项）**：`@vercel/blob` 本地图片/视频拖拽上传、常用包的独立编辑/重命名/删除管理页、历史任务二次复制编辑与广告模板库完整管理。
+- **P0 / P1 / Ops 实施优先级**：
+  - **P0（工单 01–04，已完成）**：轻量登录与「一键体验」访客工作区、新登录用户模拟数据引导弹窗（基于 `onboarding_completed` 持久化）、创建入口（新建 / 已有推广系列追加）、顶部多渠道「基础设置」、9 大区块多 Tab 配置与单飞串行乐观锁防抖自动存草稿、常用包保存与 Copy-on-Load 导入、纯函数三层组合编译器与「编辑拆分规则」弹窗、「预览演示」分渠道成品卡片网格（含逻辑广告组粒度单卡剔除、双平台兼容校验与 `error` 阻断、月度配额硬拦截）、交互式事务（含用户行锁）幂等落库、历史任务列表与精确详情回看。
+  - **P1（工单 05，本地完整可测）**：定向包与创意（创意设置 + 创意组 + `ad_title_packages` 标题包）1:1 原型全字段对齐、本地/Blob 双兼容媒体拖拽上传与删除、常用包独立编辑/重命名/删除管理、历史任务二次复制编辑与广告模板库完整管理。
+  - **Ops（工单 06，部署与初始化）**：Neon 生产库 `db:push` / `db:seed`、Vercel 环境变量与 Blob Store 绑定、`vercel deploy --prod` 发布与线上冒烟验收。
 - **质量门禁**：初始化即开启 TypeScript 严格模式（`strict: true`），配置 `typecheck`、`lint`、`test`、`db:push`、`db:seed` 脚本，确保 `next build` 在 Vercel Serverless 环境零报错通过。
