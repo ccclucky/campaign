@@ -1,3 +1,4 @@
+import fs from "fs";
 import path from "path";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle } from "drizzle-orm/pglite";
@@ -17,13 +18,19 @@ export function isLocalPgliteUrl(url: string): boolean {
 export async function getLocalPgliteDb(url: string): Promise<AppDb> {
   if (!globalForPglite.__localPglitePromise) {
     globalForPglite.__localPglitePromise = (async () => {
-      const subPath = url.replace("pglite://", "").trim() || "local";
-      const dataDir = path.resolve(process.cwd(), ".next", "pglite", subPath);
-      const client = new PGlite(dataDir);
-      await client.exec(CREATE_TABLES_SQL);
-      const db = drizzle(client, { schema }) as unknown as AppDb;
-      await seedMasterData(db);
-      return db;
+      try {
+        const subPath = url.replace("pglite://", "").trim() || "local";
+        const dataDir = path.resolve(process.cwd(), ".next", "pglite", subPath);
+        fs.mkdirSync(dataDir, { recursive: true });
+        const client = new PGlite(dataDir);
+        await client.exec(CREATE_TABLES_SQL);
+        const db = drizzle(client, { schema }) as unknown as AppDb;
+        await seedMasterData(db);
+        return db;
+      } catch (err) {
+        globalForPglite.__localPglitePromise = undefined;
+        throw err;
+      }
     })();
   }
   return globalForPglite.__localPglitePromise;
