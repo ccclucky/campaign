@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { Search } from "lucide-react";
 import type { Platform } from "@/contracts/ad-creator";
 import { compileAdPlan, type CompiledAdGroup } from "@/domain/compiler";
 import {
@@ -10,6 +11,7 @@ import {
 } from "@/domain/adapters";
 import { apiFetch, ApiClientError } from "@/lib/api-client";
 import { useWorkspaceStore } from "@/store/useWorkspaceStore";
+import { CustomSelect } from "@/components/ui/Select";
 
 interface PreviewDemoViewProps {
   onBackToEditor: () => void;
@@ -350,7 +352,6 @@ export function PreviewDemoView({
 
   return (
     <div className="mx-auto max-w-[1520px] px-5 pt-4 pb-20">
-      {/* 顶部三层汇总与配额进度面板 */}
       <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -444,7 +445,7 @@ export function PreviewDemoView({
         )}
       </div>
 
-      {/* 工具栏：渠道 Tab + 平铺/树状视图切换 + 筛选 */}
+      {/* 工具栏：渠道 Tab + 视图切换 + 自定义筛选下拉框 */}
       <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <div className="flex flex-wrap items-center gap-2">
           <div className="flex rounded-md border border-slate-200 bg-slate-50 p-0.5">
@@ -491,68 +492,69 @@ export function PreviewDemoView({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <input
-            type="text"
-            value={keyword}
-            onChange={(e) => setKeyword(e.target.value)}
-            placeholder="搜索广告组或系列名称..."
-            className="h-7 w-40 rounded-[5px] border border-slate-300 bg-white px-2.5 text-xs outline-none focus:border-[#1668E3]"
-          />
-          <select
+          <div className="relative">
+            <Search className="pointer-events-none absolute top-2 left-2.5 h-3 w-3 text-slate-400" />
+            <input
+              type="text"
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
+              placeholder="搜索广告组或系列..."
+              className="h-7 w-40 rounded-md border border-slate-300 bg-white pr-2.5 pl-7 text-xs outline-none focus:border-[#1668E3]"
+            />
+          </div>
+          <CustomSelect
+            aria-label="筛选地区组"
+            size="sm"
+            className="w-32"
             value={filterRegionId}
-            onChange={(e) => setFilterRegionId(e.target.value)}
-            className="h-7 rounded-[5px] border border-slate-300 bg-white px-2"
-          >
-            <option value="all">全部地区组</option>
-            {draft.regions.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </select>
-          <select
+            onChange={setFilterRegionId}
+            options={[
+              { value: "all", label: "全部地区组" },
+              ...draft.regions.map((r) => ({ value: r.id, label: r.name })),
+            ]}
+          />
+          <CustomSelect
+            aria-label="筛选定向包"
+            size="sm"
+            className="w-32"
             value={filterTargetingId}
-            onChange={(e) => setFilterTargetingId(e.target.value)}
-            className="h-7 rounded-[5px] border border-slate-300 bg-white px-2"
-          >
-            <option value="all">全部定向包</option>
-            {draft.targetings.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-          <select
+            onChange={setFilterTargetingId}
+            options={[
+              { value: "all", label: "全部定向包" },
+              ...draft.targetings.map((t) => ({ value: t.id, label: t.name })),
+            ]}
+          />
+          <CustomSelect
+            aria-label="筛选创意组"
+            size="sm"
+            className="w-32"
             value={filterCreativeId}
-            onChange={(e) => setFilterCreativeId(e.target.value)}
-            className="h-7 rounded-[5px] border border-slate-300 bg-white px-2"
-          >
-            <option value="all">全部创意组</option>
-            {draft.creatives.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-          <select
+            onChange={setFilterCreativeId}
+            options={[
+              { value: "all", label: "全部创意组" },
+              ...draft.creatives.map((c) => ({ value: c.id, label: c.name })),
+            ]}
+          />
+          <CustomSelect
+            aria-label="筛选校验状态"
+            size="sm"
+            className="w-28"
             value={filterStatus}
-            onChange={(e) =>
-              setFilterStatus(
-                e.target.value as "all" | "pass" | "warning" | "error"
-              )
+            onChange={(val) =>
+              setFilterStatus(val as "all" | "pass" | "warning" | "error")
             }
-            className="h-7 rounded-[5px] border border-slate-300 bg-white px-2"
-          >
-            <option value="all">全部校验</option>
-            <option value="pass">Pass</option>
-            <option value="warning">Warning</option>
-            <option value="error">Error</option>
-          </select>
+            options={[
+              { value: "all", label: "全部校验" },
+              { value: "pass", label: "Pass" },
+              { value: "warning", label: "Warning" },
+              { value: "error", label: "Error" },
+            ]}
+          />
           {excludedKeys.size > 0 && (
             <button
               type="button"
               onClick={() => setExcludedKeys(new Set())}
-              className="h-7 rounded-[5px] border border-slate-300 bg-white px-2.5 text-xs text-slate-600 hover:text-[#1668E3]"
+              className="h-7 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-600 hover:text-[#1668E3]"
             >
               恢复全部剔除
             </button>
@@ -560,7 +562,6 @@ export function PreviewDemoView({
         </div>
       </div>
 
-      {/* 卡片展示区：平铺 vs 推广系列树状 */}
       {viewMode === "flat" ? (
         <div className="mt-4 grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
           {visibleAdGroups.map((ag) => renderCard(ag))}

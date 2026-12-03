@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import { Check, Copy, Plus, X } from "lucide-react";
 import {
   BID_STRATEGY_VALUES,
   CTA_VALUES,
@@ -22,6 +23,7 @@ import {
 } from "@/contracts/ad-creator";
 import { compileAdPlan, getAllowedSplitOptions } from "@/domain/compiler";
 import { useWorkspaceStore } from "@/store/useWorkspaceStore";
+import { CustomSelect } from "@/components/ui/Select";
 
 const STEPS = [
   { id: "sec-basic", title: "基础设置", countKey: null },
@@ -236,7 +238,7 @@ export function WorkspaceEditor({
       )}
 
       <div className="mx-auto flex max-w-[1520px] items-start gap-4 px-5 pt-4 pb-20">
-        {/* 左侧 152px 锚点导航（带维度数量角标） */}
+        {/* 左侧 152px 锚点导航 */}
         <aside className="sticky top-[68px] hidden w-[152px] shrink-0 rounded-lg border border-slate-200 bg-white p-2 shadow-[0_1px_2px_rgba(15,23,42,0.03)] lg:block">
           <nav className="space-y-0.5">
             {STEPS.map((step) => {
@@ -271,7 +273,7 @@ export function WorkspaceEditor({
           </nav>
         </aside>
 
-        {/* 中间 9 大区块表单主体（高密度横向 form-row） */}
+        {/* 中间 9 大区块表单主体 */}
         <div className="min-w-0 flex-1 space-y-3.5">
           {/* 1. 基础设置 */}
           <section
@@ -319,13 +321,13 @@ export function WorkspaceEditor({
                         }`}
                       >
                         <span
-                          className={`inline-flex h-3.5 w-3.5 items-center justify-center rounded-[3px] border text-[10px] ${
+                          className={`inline-flex h-3.5 w-3.5 items-center justify-center rounded-[3px] border ${
                             checked
                               ? "border-[#1668E3] bg-[#1668E3] text-white"
                               : "border-slate-300 bg-white"
                           }`}
                         >
-                          {checked ? "✓" : ""}
+                          {checked && <Check className="h-2.5 w-2.5" strokeWidth={3} />}
                         </span>
                         {plat === "tiktok" ? "TikTok Ads" : "Meta Ads"}
                       </button>
@@ -360,10 +362,10 @@ export function WorkspaceEditor({
                     return (
                       <div
                         key={plat}
-                        className="rounded-md border border-slate-200 bg-slate-50/70 p-3"
+                        className="rounded-lg border border-slate-200 bg-slate-50/70 p-3.5"
                       >
-                        <div className="mb-2.5 flex items-center justify-between">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-900">
+                        <div className="mb-3 flex items-center justify-between">
+                          <span className="inline-flex items-center gap-2 text-xs font-semibold text-slate-900">
                             <span
                               className={`inline-flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold text-white ${
                                 plat === "tiktok" ? "bg-slate-900" : "bg-[#1668E3]"
@@ -373,65 +375,65 @@ export function WorkspaceEditor({
                             </span>
                             {plat === "tiktok" ? "TikTok 渠道资产" : "Meta 渠道资产"}
                           </span>
-                          <span className="text-[11px] text-slate-400">
+                          <span className="rounded bg-white px-1.5 py-0.5 text-[10.5px] font-medium text-slate-400 ring-1 ring-slate-200/80">
                             1:1 绑定
                           </span>
                         </div>
 
                         <div className="space-y-2">
-                          <select
+                          <CustomSelect
                             aria-label={`${plat} 广告账户`}
                             value={binding.adAccountId}
-                            onChange={(e) =>
-                              updateChannelBinding(plat, {
-                                adAccountId: e.target.value,
-                              })
+                            onChange={(val) =>
+                              updateChannelBinding(plat, { adAccountId: val })
                             }
-                            className="h-8 w-full rounded-[5px] border border-slate-300 bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-[#1668E3]"
-                          >
-                            <option value="">请选择广告账户（必填）</option>
-                            {platAccounts.map((acc) => (
-                              <option key={acc.id} value={acc.id}>
-                                {acc.name}
-                              </option>
-                            ))}
-                          </select>
+                            placeholder="请选择广告账户（必填）"
+                            options={platAccounts.map((acc) => ({
+                              value: acc.id,
+                              label: acc.name,
+                              description: `${acc.currency} · ${acc.id}`,
+                            }))}
+                          />
 
-                          <select
+                          <CustomSelect
                             aria-label={`${plat} 发帖身份`}
                             value={binding.identityId}
-                            onChange={(e) =>
-                              updateChannelBinding(plat, {
-                                identityId: e.target.value,
-                              })
+                            onChange={(val) =>
+                              updateChannelBinding(plat, { identityId: val })
                             }
-                            className="h-8 w-full rounded-[5px] border border-slate-300 bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-[#1668E3]"
-                          >
-                            <option value="">请选择发帖身份（必填）</option>
-                            {platIdentities.map((id) => (
-                              <option key={id.id} value={id.id}>
-                                {id.name}
-                              </option>
-                            ))}
-                          </select>
+                            placeholder="请选择发帖身份（必填）"
+                            options={platIdentities.map((id) => ({
+                              value: id.id,
+                              label: id.name,
+                              description:
+                                id.identityType === "tiktok_account"
+                                  ? "TikTok 官方/达人号"
+                                  : "Facebook 主页",
+                            }))}
+                          />
 
-                          <select
+                          <CustomSelect
                             aria-label={`${plat} Pixel`}
                             value={binding.pixelId ?? ""}
-                            onChange={(e) =>
+                            onChange={(val) =>
                               updateChannelBinding(plat, {
-                                pixelId: e.target.value || null,
+                                pixelId: val || null,
                               })
                             }
-                            className="h-8 w-full rounded-[5px] border border-slate-300 bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-[#1668E3]"
-                          >
-                            <option value="">不绑定 Pixel（转化目标必填）</option>
-                            {platPixels.map((px) => (
-                              <option key={px.id} value={px.id}>
-                                {px.name} ({px.externalId})
-                              </option>
-                            ))}
-                          </select>
+                            placeholder="不绑定 Pixel"
+                            options={[
+                              {
+                                value: "",
+                                label: "不绑定 Pixel",
+                                description: "仅浏览/点击目标可选",
+                              },
+                              ...platPixels.map((px) => ({
+                                value: px.id,
+                                label: px.name,
+                                description: px.externalId,
+                              })),
+                            ]}
+                          />
                         </div>
                       </div>
                     );
@@ -483,23 +485,23 @@ export function WorkspaceEditor({
                   推广产品 <span className="text-red-500">*</span>
                 </div>
                 <div className="flex flex-wrap items-center gap-3">
-                  <select
+                  <CustomSelect
+                    aria-label="推广产品"
+                    className="w-full max-w-[340px]"
                     value={draft.basic.productId}
-                    onChange={(e) =>
+                    onChange={(val) =>
                       updateDraft((prev) => ({
                         ...prev,
-                        basic: { ...prev.basic, productId: e.target.value },
+                        basic: { ...prev.basic, productId: val },
                       }))
                     }
-                    className="h-8 w-full max-w-[340px] rounded-[5px] border border-slate-300 bg-white px-2.5 text-[13px] text-slate-800 outline-none focus:border-[#1668E3]"
-                  >
-                    <option value="">请选择产品</option>
-                    {masterData.products.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} · {p.category}
-                      </option>
-                    ))}
-                  </select>
+                    placeholder="请选择推广产品"
+                    options={masterData.products.map((p) => ({
+                      value: p.id,
+                      label: p.name,
+                      description: p.category,
+                    }))}
+                  />
                   <input
                     type="url"
                     value={draft.basic.clickTrackingUrl}
@@ -513,7 +515,7 @@ export function WorkspaceEditor({
                       }))
                     }
                     placeholder="点击监测 URL（可选，https://...）"
-                    className="h-8 min-w-[240px] flex-1 rounded-[5px] border border-slate-300 bg-white px-2.5 text-[13px] text-slate-800 outline-none focus:border-[#1668E3]"
+                    className="h-8 min-w-[240px] flex-1 rounded-md border border-slate-300 bg-white px-3 text-[12.5px] text-slate-800 outline-none transition focus:border-[#1668E3] focus:ring-2 focus:ring-[#1668E3]/12"
                   />
                 </div>
               </div>
@@ -585,7 +587,7 @@ export function WorkspaceEditor({
                           },
                         }))
                       }
-                      className="h-8 w-full rounded-[5px] border border-slate-300 bg-white px-2.5 text-[13px] text-slate-800 outline-none focus:border-[#1668E3]"
+                      className="h-8 w-full rounded-md border border-slate-300 bg-white px-3 text-[12.5px] text-slate-800 outline-none transition focus:border-[#1668E3] focus:ring-2 focus:ring-[#1668E3]/12"
                     />
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="text-[11.5px] text-slate-400">
@@ -655,24 +657,24 @@ export function WorkspaceEditor({
 
                     {draft.campaign.budgetMode === "cbo" && (
                       <div className="flex flex-wrap items-center gap-2">
-                        <select
+                        <CustomSelect
+                          aria-label="CBO 预算类型"
+                          className="w-28"
                           value={draft.campaign.cboBudgetType}
-                          onChange={(e) =>
+                          onChange={(val) =>
                             updateDraft((prev) => ({
                               ...prev,
                               campaign: {
                                 ...prev.campaign,
-                                cboBudgetType: e.target.value as
-                                  | "daily"
-                                  | "lifetime",
+                                cboBudgetType: val as "daily" | "lifetime",
                               },
                             }))
                           }
-                          className="h-8 w-28 rounded-[5px] border border-slate-300 bg-white px-2.5 text-xs text-slate-800"
-                        >
-                          <option value="daily">日预算</option>
-                          <option value="lifetime">总预算</option>
-                        </select>
+                          options={[
+                            { value: "daily", label: "日预算" },
+                            { value: "lifetime", label: "总预算" },
+                          ]}
+                        />
                         <input
                           type="number"
                           min={20}
@@ -689,7 +691,7 @@ export function WorkspaceEditor({
                               },
                             }))
                           }
-                          className="h-8 w-36 rounded-[5px] border border-slate-300 bg-white px-2.5 font-mono text-[13px] text-slate-800 tabular-nums"
+                          className="h-8 w-36 rounded-md border border-slate-300 bg-white px-3 font-mono text-[13px] text-slate-800 tabular-nums outline-none focus:border-[#1668E3]"
                         />
                         <span className="text-xs text-slate-400">
                           USD（&ge; 20）
@@ -731,7 +733,7 @@ export function WorkspaceEditor({
                       },
                     }))
                   }
-                  className="h-8 w-full rounded-[5px] border border-slate-300 bg-white px-2.5 text-[13px] text-slate-800 outline-none focus:border-[#1668E3]"
+                  className="h-8 w-full rounded-md border border-slate-300 bg-white px-3 text-[12.5px] text-slate-800 outline-none focus:border-[#1668E3]"
                 />
               </div>
 
@@ -787,30 +789,25 @@ export function WorkspaceEditor({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                <select
+                <CustomSelect
                   aria-label="选择已有地区组常用包"
-                  defaultValue=""
-                  onChange={(e) => {
-                    const pkg = packages.regions.find(
-                      (p) => p.id === e.target.value
-                    );
+                  size="sm"
+                  className="w-44"
+                  value=""
+                  onChange={(pkgId) => {
+                    const pkg = packages.regions.find((p) => p.id === pkgId);
                     if (pkg && currentRegion) {
                       importRegionPackage(pkg, currentRegion.id);
                       showToast(`已复制导入地区组「${pkg.name}」`);
                     }
-                    e.target.value = "";
                   }}
-                  className="h-7 rounded-[5px] border border-slate-300 bg-white px-2 text-xs text-slate-700"
-                >
-                  <option value="">
-                    + 选择已有地区组（{packages.regions.length}）
-                  </option>
-                  {packages.regions.map((pkg) => (
-                    <option key={pkg.id} value={pkg.id}>
-                      {pkg.name} ({pkg.countries.length}国)
-                    </option>
-                  ))}
-                </select>
+                  placeholder={`导入常用地区组 (${packages.regions.length})`}
+                  options={packages.regions.map((pkg) => ({
+                    value: pkg.id,
+                    label: pkg.name,
+                    description: `${pkg.countries.length} 个国家/地区`,
+                  }))}
+                />
 
                 {currentRegion && (
                   <>
@@ -820,7 +817,7 @@ export function WorkspaceEditor({
                         await saveRegionAsPackage(currentRegion);
                         showToast(`已保存「${currentRegion.name}」至常用包`);
                       }}
-                      className="h-7 rounded-[5px] border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 hover:border-[#1668E3] hover:text-[#1668E3]"
+                      className="h-7 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-[#1668E3] hover:text-[#1668E3]"
                     >
                       保存为常用包
                     </button>
@@ -840,8 +837,9 @@ export function WorkspaceEditor({
                         }));
                         setActiveRegionIdx(draft.regions.length);
                       }}
-                      className="h-7 rounded-[5px] border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 hover:border-[#1668E3] hover:text-[#1668E3]"
+                      className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-[#1668E3] hover:text-[#1668E3]"
                     >
+                      <Copy className="h-3 w-3" />
                       复制当前
                     </button>
                   </>
@@ -863,9 +861,10 @@ export function WorkspaceEditor({
                     }));
                     setActiveRegionIdx(draft.regions.length);
                   }}
-                  className="h-7 rounded-[5px] bg-[#1668E3] px-2.5 text-xs font-medium text-white hover:bg-[#0F56C4]"
+                  className="inline-flex h-7 items-center gap-1 rounded-md bg-[#1668E3] px-2.5 text-xs font-medium text-white transition hover:bg-[#0F56C4]"
                 >
-                  + 新增地区组
+                  <Plus className="h-3.5 w-3.5" />
+                  新增地区组
                 </button>
               </div>
             </div>
@@ -875,7 +874,7 @@ export function WorkspaceEditor({
                 <div
                   key={tab.id}
                   onClick={() => setActiveRegionIdx(idx)}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] border px-2.5 py-1 text-xs font-medium transition ${
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition ${
                     idx === safeRegionIdx
                       ? "border-[#1668E3] bg-[#1668E3] text-white"
                       : "border-slate-200 bg-slate-50 text-slate-600 hover:border-[#BFDBFE] hover:text-[#1668E3]"
@@ -894,9 +893,9 @@ export function WorkspaceEditor({
                         }));
                         setActiveRegionIdx(Math.max(0, safeRegionIdx - 1));
                       }}
-                      className="rounded px-0.5 leading-none opacity-75 hover:bg-black/15 hover:opacity-100"
+                      className="inline-flex h-4 w-4 items-center justify-center rounded opacity-75 hover:bg-black/15 hover:opacity-100"
                     >
-                      ×
+                      <X className="h-3 w-3" />
                     </button>
                   )}
                 </div>
@@ -922,7 +921,7 @@ export function WorkspaceEditor({
                         ),
                       }))
                     }
-                    className="h-8 w-full max-w-[340px] rounded-[5px] border border-slate-300 bg-white px-2.5 text-[13px] text-slate-800 outline-none focus:border-[#1668E3]"
+                    className="h-8 w-full max-w-[340px] rounded-md border border-slate-300 bg-white px-3 text-[12.5px] text-slate-800 outline-none focus:border-[#1668E3]"
                   />
                 </div>
 
@@ -954,7 +953,7 @@ export function WorkspaceEditor({
                               }),
                             }))
                           }
-                          className={`rounded-[5px] border px-2.5 py-1 text-xs transition ${
+                          className={`rounded-md border px-2.5 py-1 text-xs transition ${
                             active
                               ? "border-[#1668E3] bg-[#EFF6FF] font-semibold text-[#1668E3]"
                               : "border-slate-200 bg-white text-slate-600 hover:border-[#BFDBFE]"
@@ -995,7 +994,7 @@ export function WorkspaceEditor({
                               }),
                             }))
                           }
-                          className={`rounded-[5px] border px-2.5 py-1 text-xs transition ${
+                          className={`rounded-md border px-2.5 py-1 text-xs transition ${
                             active
                               ? "border-[#1668E3] bg-[#EFF6FF] font-semibold text-[#1668E3]"
                               : "border-slate-200 bg-white text-slate-600 hover:border-[#BFDBFE]"
@@ -1082,7 +1081,7 @@ export function WorkspaceEditor({
                             },
                           }))
                         }
-                        className={`rounded-[5px] border px-2.5 py-1 text-xs transition ${
+                        className={`rounded-md border px-2.5 py-1 text-xs transition ${
                           enabled
                             ? "border-[#1668E3] bg-[#EFF6FF] font-semibold text-[#1668E3]"
                             : "border-slate-200 bg-white text-slate-600 hover:border-[#BFDBFE]"
@@ -1112,30 +1111,25 @@ export function WorkspaceEditor({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                <select
+                <CustomSelect
                   aria-label="选择已有定向包"
-                  defaultValue=""
-                  onChange={(e) => {
-                    const pkg = packages.targetings.find(
-                      (p) => p.id === e.target.value
-                    );
+                  size="sm"
+                  className="w-44"
+                  value=""
+                  onChange={(pkgId) => {
+                    const pkg = packages.targetings.find((p) => p.id === pkgId);
                     if (pkg && currentTargeting) {
                       importTargetingPackage(pkg, currentTargeting.id);
                       showToast(`已复制导入定向包「${pkg.name}」`);
                     }
-                    e.target.value = "";
                   }}
-                  className="h-7 rounded-[5px] border border-slate-300 bg-white px-2 text-xs text-slate-700"
-                >
-                  <option value="">
-                    + 选择已有定向包（{packages.targetings.length}）
-                  </option>
-                  {packages.targetings.map((pkg) => (
-                    <option key={pkg.id} value={pkg.id}>
-                      {pkg.name}
-                    </option>
-                  ))}
-                </select>
+                  placeholder={`导入常用定向包 (${packages.targetings.length})`}
+                  options={packages.targetings.map((pkg) => ({
+                    value: pkg.id,
+                    label: pkg.name,
+                    description: `${pkg.os.toUpperCase()} · ${pkg.ages.join(",")}`,
+                  }))}
+                />
 
                 {currentTargeting && (
                   <>
@@ -1145,7 +1139,7 @@ export function WorkspaceEditor({
                         await saveTargetingAsPackage(currentTargeting);
                         showToast(`已保存「${currentTargeting.name}」至常用包`);
                       }}
-                      className="h-7 rounded-[5px] border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 hover:border-[#1668E3] hover:text-[#1668E3]"
+                      className="h-7 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-[#1668E3] hover:text-[#1668E3]"
                     >
                       保存为常用包
                     </button>
@@ -1165,8 +1159,9 @@ export function WorkspaceEditor({
                         }));
                         setActiveTargetingIdx(draft.targetings.length);
                       }}
-                      className="h-7 rounded-[5px] border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 hover:border-[#1668E3] hover:text-[#1668E3]"
+                      className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-[#1668E3] hover:text-[#1668E3]"
                     >
+                      <Copy className="h-3 w-3" />
                       复制当前
                     </button>
                   </>
@@ -1192,9 +1187,10 @@ export function WorkspaceEditor({
                     }));
                     setActiveTargetingIdx(draft.targetings.length);
                   }}
-                  className="h-7 rounded-[5px] bg-[#1668E3] px-2.5 text-xs font-medium text-white hover:bg-[#0F56C4]"
+                  className="inline-flex h-7 items-center gap-1 rounded-md bg-[#1668E3] px-2.5 text-xs font-medium text-white transition hover:bg-[#0F56C4]"
                 >
-                  + 新增定向包
+                  <Plus className="h-3.5 w-3.5" />
+                  新增定向包
                 </button>
               </div>
             </div>
@@ -1204,7 +1200,7 @@ export function WorkspaceEditor({
                 <div
                   key={tab.id}
                   onClick={() => setActiveTargetingIdx(idx)}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] border px-2.5 py-1 text-xs font-medium transition ${
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition ${
                     idx === safeTargetingIdx
                       ? "border-[#1668E3] bg-[#1668E3] text-white"
                       : "border-slate-200 bg-slate-50 text-slate-600 hover:border-[#BFDBFE] hover:text-[#1668E3]"
@@ -1225,9 +1221,9 @@ export function WorkspaceEditor({
                         }));
                         setActiveTargetingIdx(Math.max(0, safeTargetingIdx - 1));
                       }}
-                      className="rounded px-0.5 leading-none opacity-75 hover:bg-black/15 hover:opacity-100"
+                      className="inline-flex h-4 w-4 items-center justify-center rounded opacity-75 hover:bg-black/15 hover:opacity-100"
                     >
-                      ×
+                      <X className="h-3 w-3" />
                     </button>
                   )}
                 </div>
@@ -1253,7 +1249,7 @@ export function WorkspaceEditor({
                         ),
                       }))
                     }
-                    className="h-8 w-full max-w-[340px] rounded-[5px] border border-slate-300 bg-white px-2.5 text-[13px] text-slate-800 outline-none focus:border-[#1668E3]"
+                    className="h-8 w-full max-w-[340px] rounded-md border border-slate-300 bg-white px-3 text-[12.5px] text-slate-800 outline-none focus:border-[#1668E3]"
                   />
                 </div>
 
@@ -1354,7 +1350,7 @@ export function WorkspaceEditor({
                                 }),
                               }))
                             }
-                            className={`rounded-[5px] border px-2.5 py-1 text-xs transition ${
+                            className={`rounded-md border px-2.5 py-1 text-xs transition ${
                               active
                                 ? "border-[#1668E3] bg-[#EFF6FF] font-semibold text-[#1668E3]"
                                 : "border-slate-200 bg-white text-slate-600 hover:border-[#BFDBFE]"
@@ -1425,7 +1421,7 @@ export function WorkspaceEditor({
                               }),
                             }))
                           }
-                          className={`rounded-[5px] border px-2.5 py-1 text-xs transition ${
+                          className={`rounded-md border px-2.5 py-1 text-xs transition ${
                             active
                               ? "border-[#1668E3] bg-[#EFF6FF] font-semibold text-[#1668E3]"
                               : "border-slate-200 bg-white text-slate-600 hover:border-[#BFDBFE]"
@@ -1476,8 +1472,9 @@ export function WorkspaceEditor({
                       }));
                       setActiveBiddingIdx(draft.biddings.length);
                     }}
-                    className="h-7 rounded-[5px] border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 hover:border-[#1668E3] hover:text-[#1668E3]"
+                    className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-[#1668E3] hover:text-[#1668E3]"
                   >
+                    <Copy className="h-3 w-3" />
                     复制当前
                   </button>
                 )}
@@ -1502,9 +1499,10 @@ export function WorkspaceEditor({
                     }));
                     setActiveBiddingIdx(draft.biddings.length);
                   }}
-                  className="h-7 rounded-[5px] bg-[#1668E3] px-2.5 text-xs font-medium text-white hover:bg-[#0F56C4]"
+                  className="inline-flex h-7 items-center gap-1 rounded-md bg-[#1668E3] px-2.5 text-xs font-medium text-white transition hover:bg-[#0F56C4]"
                 >
-                  + 新增出价和预算
+                  <Plus className="h-3.5 w-3.5" />
+                  新增出价和预算
                 </button>
               </div>
             </div>
@@ -1514,7 +1512,7 @@ export function WorkspaceEditor({
                 <div
                   key={tab.id}
                   onClick={() => setActiveBiddingIdx(idx)}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] border px-2.5 py-1 text-xs font-medium transition ${
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition ${
                     idx === safeBiddingIdx
                       ? "border-[#1668E3] bg-[#1668E3] text-white"
                       : "border-slate-200 bg-slate-50 text-slate-600 hover:border-[#BFDBFE] hover:text-[#1668E3]"
@@ -1533,9 +1531,9 @@ export function WorkspaceEditor({
                         }));
                         setActiveBiddingIdx(Math.max(0, safeBiddingIdx - 1));
                       }}
-                      className="rounded px-0.5 leading-none opacity-75 hover:bg-black/15 hover:opacity-100"
+                      className="inline-flex h-4 w-4 items-center justify-center rounded opacity-75 hover:bg-black/15 hover:opacity-100"
                     >
-                      ×
+                      <X className="h-3 w-3" />
                     </button>
                   )}
                 </div>
@@ -1561,7 +1559,7 @@ export function WorkspaceEditor({
                         ),
                       }))
                     }
-                    className="h-8 w-full max-w-[340px] rounded-[5px] border border-slate-300 bg-white px-2.5 text-[13px] text-slate-800 outline-none focus:border-[#1668E3]"
+                    className="h-8 w-full max-w-[340px] rounded-md border border-slate-300 bg-white px-3 text-[12.5px] text-slate-800 outline-none focus:border-[#1668E3]"
                   />
                 </div>
 
@@ -1571,28 +1569,28 @@ export function WorkspaceEditor({
                       预算 <span className="text-red-500">*</span>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <select
+                      <CustomSelect
+                        aria-label="广告组预算类型"
+                        className="w-28"
                         value={currentBidding.budgetType}
-                        onChange={(e) =>
+                        onChange={(val) =>
                           updateDraft((prev) => ({
                             ...prev,
                             biddings: prev.biddings.map((b, i) =>
                               i === safeBiddingIdx
                                 ? {
                                     ...b,
-                                    budgetType: e.target.value as
-                                      | "daily"
-                                      | "lifetime",
+                                    budgetType: val as "daily" | "lifetime",
                                   }
                                 : b
                             ),
                           }))
                         }
-                        className="h-8 w-28 rounded-[5px] border border-slate-300 bg-white px-2.5 text-xs text-slate-800"
-                      >
-                        <option value="daily">单日预算</option>
-                        <option value="lifetime">总预算</option>
-                      </select>
+                        options={[
+                          { value: "daily", label: "单日预算" },
+                          { value: "lifetime", label: "总预算" },
+                        ]}
+                      />
                       <input
                         type="number"
                         min={20}
@@ -1613,7 +1611,7 @@ export function WorkspaceEditor({
                             ),
                           }))
                         }
-                        className="h-8 w-36 rounded-[5px] border border-slate-300 bg-white px-2.5 font-mono text-[13px] text-slate-800 tabular-nums"
+                        className="h-8 w-36 rounded-md border border-slate-300 bg-white px-3 font-mono text-[13px] text-slate-800 tabular-nums outline-none focus:border-[#1668E3]"
                       />
                       <span className="text-xs text-slate-400">USD</span>
                     </div>
@@ -1638,7 +1636,7 @@ export function WorkspaceEditor({
                           ),
                         }))
                       }
-                      className="h-8 rounded-[5px] border border-slate-300 bg-white px-2.5 text-xs text-slate-800"
+                      className="h-8 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-[#1668E3]"
                     />
                     <span className="text-xs text-slate-400">至</span>
                     <input
@@ -1654,7 +1652,7 @@ export function WorkspaceEditor({
                           ),
                         }))
                       }
-                      className="h-8 rounded-[5px] border border-slate-300 bg-white px-2.5 text-xs text-slate-800"
+                      className="h-8 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-800 outline-none focus:border-[#1668E3]"
                     />
                     <span className="text-[11px] text-slate-400">
                       留空表示长期投放
@@ -1751,7 +1749,7 @@ export function WorkspaceEditor({
                           ),
                         }))
                       }
-                      className="h-8 w-28 rounded-[5px] border border-slate-300 bg-white px-2.5 font-mono text-[13px] text-slate-800 tabular-nums"
+                      className="h-8 w-28 rounded-md border border-slate-300 bg-white px-3 font-mono text-[13px] text-slate-800 tabular-nums outline-none focus:border-[#1668E3]"
                     />
                     <span className="text-xs text-slate-400">USD</span>
                     <div className="ml-2 flex gap-1.5">
@@ -1845,7 +1843,7 @@ export function WorkspaceEditor({
                       },
                     }))
                   }
-                  className="h-8 w-full rounded-[5px] border border-slate-300 bg-white px-2.5 text-[13px] text-slate-800 outline-none focus:border-[#1668E3]"
+                  className="h-8 w-full rounded-md border border-slate-300 bg-white px-3 text-[12.5px] text-slate-800 outline-none focus:border-[#1668E3]"
                 />
               </div>
 
@@ -1899,30 +1897,25 @@ export function WorkspaceEditor({
               </div>
 
               <div className="flex flex-wrap items-center gap-1.5">
-                <select
+                <CustomSelect
                   aria-label="选择已有创意组"
-                  defaultValue=""
-                  onChange={(e) => {
-                    const pkg = packages.creatives.find(
-                      (p) => p.id === e.target.value
-                    );
+                  size="sm"
+                  className="w-44"
+                  value=""
+                  onChange={(pkgId) => {
+                    const pkg = packages.creatives.find((p) => p.id === pkgId);
                     if (pkg && currentCreative) {
                       importCreativePackage(pkg, currentCreative.id);
                       showToast(`已复制导入创意组「${pkg.name}」`);
                     }
-                    e.target.value = "";
                   }}
-                  className="h-7 rounded-[5px] border border-slate-300 bg-white px-2 text-xs text-slate-700"
-                >
-                  <option value="">
-                    + 选择已有创意组（{packages.creatives.length}）
-                  </option>
-                  {packages.creatives.map((pkg) => (
-                    <option key={pkg.id} value={pkg.id}>
-                      {pkg.name}
-                    </option>
-                  ))}
-                </select>
+                  placeholder={`导入常用创意组 (${packages.creatives.length})`}
+                  options={packages.creatives.map((pkg) => ({
+                    value: pkg.id,
+                    label: pkg.name,
+                    description: `${pkg.assetIds.length} 素材 · ${pkg.cta}`,
+                  }))}
+                />
 
                 {currentCreative && (
                   <>
@@ -1932,7 +1925,7 @@ export function WorkspaceEditor({
                         await saveCreativeAsPackage(currentCreative);
                         showToast(`已保存「${currentCreative.name}」至常用包`);
                       }}
-                      className="h-7 rounded-[5px] border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 hover:border-[#1668E3] hover:text-[#1668E3]"
+                      className="h-7 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-[#1668E3] hover:text-[#1668E3]"
                     >
                       保存为常用包
                     </button>
@@ -1952,8 +1945,9 @@ export function WorkspaceEditor({
                         }));
                         setActiveCreativeIdx(draft.creatives.length);
                       }}
-                      className="h-7 rounded-[5px] border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 hover:border-[#1668E3] hover:text-[#1668E3]"
+                      className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-700 transition hover:border-[#1668E3] hover:text-[#1668E3]"
                     >
+                      <Copy className="h-3 w-3" />
                       复制当前
                     </button>
                   </>
@@ -1983,9 +1977,10 @@ export function WorkspaceEditor({
                     }));
                     setActiveCreativeIdx(draft.creatives.length);
                   }}
-                  className="h-7 rounded-[5px] bg-[#1668E3] px-2.5 text-xs font-medium text-white hover:bg-[#0F56C4]"
+                  className="inline-flex h-7 items-center gap-1 rounded-md bg-[#1668E3] px-2.5 text-xs font-medium text-white transition hover:bg-[#0F56C4]"
                 >
-                  + 新增创意组
+                  <Plus className="h-3.5 w-3.5" />
+                  新增创意组
                 </button>
               </div>
             </div>
@@ -1995,7 +1990,7 @@ export function WorkspaceEditor({
                 <div
                   key={tab.id}
                   onClick={() => setActiveCreativeIdx(idx)}
-                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-[5px] border px-2.5 py-1 text-xs font-medium transition ${
+                  className={`inline-flex cursor-pointer items-center gap-1.5 rounded-md border px-2.5 py-1 text-xs font-medium transition ${
                     idx === safeCreativeIdx
                       ? "border-[#1668E3] bg-[#1668E3] text-white"
                       : "border-slate-200 bg-slate-50 text-slate-600 hover:border-[#BFDBFE] hover:text-[#1668E3]"
@@ -2014,9 +2009,9 @@ export function WorkspaceEditor({
                         }));
                         setActiveCreativeIdx(Math.max(0, safeCreativeIdx - 1));
                       }}
-                      className="rounded px-0.5 leading-none opacity-75 hover:bg-black/15 hover:opacity-100"
+                      className="inline-flex h-4 w-4 items-center justify-center rounded opacity-75 hover:bg-black/15 hover:opacity-100"
                     >
-                      ×
+                      <X className="h-3 w-3" />
                     </button>
                   )}
                 </div>
@@ -2042,7 +2037,7 @@ export function WorkspaceEditor({
                         ),
                       }))
                     }
-                    className="h-8 w-full max-w-[340px] rounded-[5px] border border-slate-300 bg-white px-2.5 text-[13px] text-slate-800 outline-none focus:border-[#1668E3]"
+                    className="h-8 w-full max-w-[340px] rounded-md border border-slate-300 bg-white px-3 text-[12.5px] text-slate-800 outline-none focus:border-[#1668E3]"
                   />
                 </div>
 
@@ -2098,12 +2093,17 @@ export function WorkspaceEditor({
                             <span className="truncate text-[11.5px] font-medium text-slate-800">
                               {asset.name}
                             </span>
-                            <input
-                              type="checkbox"
-                              readOnly
-                              checked={selected}
-                              className="pointer-events-none accent-[#1668E3]"
-                            />
+                            <span
+                              className={`inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] border ${
+                                selected
+                                  ? "border-[#1668E3] bg-[#1668E3] text-white"
+                                  : "border-slate-300 bg-white"
+                              }`}
+                            >
+                              {selected && (
+                                <Check className="h-2.5 w-2.5" strokeWidth={3} />
+                              )}
+                            </span>
                           </div>
                         </button>
                       );
@@ -2129,7 +2129,7 @@ export function WorkspaceEditor({
                           ),
                         }))
                       }
-                      className="h-8 w-full rounded-[5px] border border-slate-300 bg-white px-2.5 text-[13px] text-slate-800 outline-none focus:border-[#1668E3]"
+                      className="h-8 w-full rounded-md border border-slate-300 bg-white px-3 text-[12.5px] text-slate-800 outline-none focus:border-[#1668E3]"
                     />
                     <div className="mt-1 flex justify-between text-[11px] text-slate-400">
                       <span>TikTok 建议 &le;100 字 · Meta 建议 &le;125 字</span>
@@ -2145,28 +2145,28 @@ export function WorkspaceEditor({
                     目标页 &amp; CTA
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
-                    <select
+                    <CustomSelect
+                      aria-label="落地页类型"
+                      className="w-32"
                       value={currentCreative.landingPageType}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         updateDraft((prev) => ({
                           ...prev,
                           creatives: prev.creatives.map((c, i) =>
                             i === safeCreativeIdx
                               ? {
                                   ...c,
-                                  landingPageType: e.target.value as
-                                    | "web"
-                                    | "app_store",
+                                  landingPageType: val as "web" | "app_store",
                                 }
                               : c
                           ),
                         }))
                       }
-                      className="h-8 w-32 rounded-[5px] border border-slate-300 bg-white px-2 text-xs text-slate-800"
-                    >
-                      <option value="web">独立站网页</option>
-                      <option value="app_store">应用商店</option>
-                    </select>
+                      options={[
+                        { value: "web", label: "独立站网页" },
+                        { value: "app_store", label: "应用商店" },
+                      ]}
+                    />
                     <input
                       type="url"
                       value={currentCreative.landingPageUrl}
@@ -2181,31 +2181,30 @@ export function WorkspaceEditor({
                         }))
                       }
                       placeholder="https://..."
-                      className="h-8 min-w-[220px] flex-1 rounded-[5px] border border-slate-300 bg-white px-2.5 text-[13px] text-slate-800 outline-none focus:border-[#1668E3]"
+                      className="h-8 min-w-[220px] flex-1 rounded-md border border-slate-300 bg-white px-3 text-[12.5px] text-slate-800 outline-none focus:border-[#1668E3]"
                     />
-                    <select
+                    <CustomSelect
+                      aria-label="行动号召 CTA"
+                      className="w-28"
                       value={currentCreative.cta}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         updateDraft((prev) => ({
                           ...prev,
                           creatives: prev.creatives.map((c, i) =>
                             i === safeCreativeIdx
                               ? {
                                   ...c,
-                                  cta: e.target.value as (typeof CTA_VALUES)[number],
+                                  cta: val as (typeof CTA_VALUES)[number],
                                 }
                               : c
                           ),
                         }))
                       }
-                      className="h-8 w-28 rounded-[5px] border border-slate-300 bg-white px-2 text-xs text-slate-800"
-                    >
-                      {CTA_VALUES.map((cta) => (
-                        <option key={cta} value={cta}>
-                          {cta}
-                        </option>
-                      ))}
-                    </select>
+                      options={CTA_VALUES.map((cta) => ({
+                        value: cta,
+                        label: cta,
+                      }))}
+                    />
                   </div>
                 </div>
               </div>
@@ -2252,7 +2251,7 @@ export function WorkspaceEditor({
               </div>
             </div>
 
-            {/* 紧凑 4 行拆分规则内联表 */}
+            {/* 紧凑 4 行拆分规则内联表（全部替换为 CustomSelect） */}
             <table className="w-full border-collapse text-xs">
               <thead>
                 <tr className="border-b border-slate-200 text-left text-[11px] font-medium text-slate-400">
@@ -2268,30 +2267,29 @@ export function WorkspaceEditor({
                     {draft.regions.length}
                   </td>
                   <td className="py-1.5">
-                    <select
+                    <CustomSelect
                       aria-label="地区组拆分规则"
+                      size="sm"
                       value={draft.splitRules.region}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         updateSplitRule(
                           "region",
-                          e.target.value as "campaign" | "ad_group"
+                          val as "campaign" | "ad_group"
                         )
                       }
-                      className="h-7 w-full rounded border border-slate-300 bg-white px-1.5 text-[11.5px] text-slate-800"
-                    >
-                      <option
-                        value="ad_group"
-                        disabled={!allowedSplits.region.includes("ad_group")}
-                      >
-                        按广告组拆分
-                      </option>
-                      <option
-                        value="campaign"
-                        disabled={!allowedSplits.region.includes("campaign")}
-                      >
-                        按推广系列拆分
-                      </option>
-                    </select>
+                      options={[
+                        {
+                          value: "ad_group",
+                          label: "按广告组拆分",
+                          disabled: !allowedSplits.region.includes("ad_group"),
+                        },
+                        {
+                          value: "campaign",
+                          label: "按推广系列拆分",
+                          disabled: !allowedSplits.region.includes("campaign"),
+                        },
+                      ]}
+                    />
                   </td>
                 </tr>
                 <tr>
@@ -2300,30 +2298,29 @@ export function WorkspaceEditor({
                     {draft.targetings.length}
                   </td>
                   <td className="py-1.5">
-                    <select
+                    <CustomSelect
                       aria-label="定向包拆分规则"
+                      size="sm"
                       value={draft.splitRules.targeting}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         updateSplitRule(
                           "targeting",
-                          e.target.value as "campaign" | "ad_group"
+                          val as "campaign" | "ad_group"
                         )
                       }
-                      className="h-7 w-full rounded border border-slate-300 bg-white px-1.5 text-[11.5px] text-slate-800"
-                    >
-                      <option
-                        value="ad_group"
-                        disabled={!allowedSplits.targeting.includes("ad_group")}
-                      >
-                        按广告组拆分
-                      </option>
-                      <option
-                        value="campaign"
-                        disabled={!allowedSplits.targeting.includes("campaign")}
-                      >
-                        按推广系列拆分
-                      </option>
-                    </select>
+                      options={[
+                        {
+                          value: "ad_group",
+                          label: "按广告组拆分",
+                          disabled: !allowedSplits.targeting.includes("ad_group"),
+                        },
+                        {
+                          value: "campaign",
+                          label: "按推广系列拆分",
+                          disabled: !allowedSplits.targeting.includes("campaign"),
+                        },
+                      ]}
+                    />
                   </td>
                 </tr>
                 <tr>
@@ -2332,30 +2329,29 @@ export function WorkspaceEditor({
                     {draft.biddings.length}
                   </td>
                   <td className="py-1.5">
-                    <select
+                    <CustomSelect
                       aria-label="出价和预算拆分规则"
+                      size="sm"
                       value={draft.splitRules.bidding}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         updateSplitRule(
                           "bidding",
-                          e.target.value as "campaign" | "ad_group"
+                          val as "campaign" | "ad_group"
                         )
                       }
-                      className="h-7 w-full rounded border border-slate-300 bg-white px-1.5 text-[11.5px] text-slate-800"
-                    >
-                      <option
-                        value="ad_group"
-                        disabled={!allowedSplits.bidding.includes("ad_group")}
-                      >
-                        按广告组拆分
-                      </option>
-                      <option
-                        value="campaign"
-                        disabled={!allowedSplits.bidding.includes("campaign")}
-                      >
-                        按推广系列拆分
-                      </option>
-                    </select>
+                      options={[
+                        {
+                          value: "ad_group",
+                          label: "按广告组拆分",
+                          disabled: !allowedSplits.bidding.includes("ad_group"),
+                        },
+                        {
+                          value: "campaign",
+                          label: "按推广系列拆分",
+                          disabled: !allowedSplits.bidding.includes("campaign"),
+                        },
+                      ]}
+                    />
                   </td>
                 </tr>
                 <tr>
@@ -2364,36 +2360,34 @@ export function WorkspaceEditor({
                     {draft.creatives.length}
                   </td>
                   <td className="py-1.5">
-                    <select
+                    <CustomSelect
                       aria-label="创意组拆分规则"
+                      size="sm"
                       value={draft.splitRules.creative}
-                      onChange={(e) =>
+                      onChange={(val) =>
                         updateSplitRule(
                           "creative",
-                          e.target.value as "campaign" | "ad_group" | "ad"
+                          val as "campaign" | "ad_group" | "ad"
                         )
                       }
-                      className="h-7 w-full rounded border border-slate-300 bg-white px-1.5 text-[11.5px] text-slate-800"
-                    >
-                      <option
-                        value="ad_group"
-                        disabled={!allowedSplits.creative.includes("ad_group")}
-                      >
-                        按广告组拆分
-                      </option>
-                      <option
-                        value="ad"
-                        disabled={!allowedSplits.creative.includes("ad")}
-                      >
-                        按广告拆分 (组内多创意)
-                      </option>
-                      <option
-                        value="campaign"
-                        disabled={!allowedSplits.creative.includes("campaign")}
-                      >
-                        按推广系列拆分
-                      </option>
-                    </select>
+                      options={[
+                        {
+                          value: "ad_group",
+                          label: "按广告组拆分",
+                          disabled: !allowedSplits.creative.includes("ad_group"),
+                        },
+                        {
+                          value: "ad",
+                          label: "按广告拆分 (合并)",
+                          disabled: !allowedSplits.creative.includes("ad"),
+                        },
+                        {
+                          value: "campaign",
+                          label: "按推广系列拆分",
+                          disabled: !allowedSplits.creative.includes("campaign"),
+                        },
+                      ]}
+                    />
                   </td>
                 </tr>
               </tbody>
@@ -2447,7 +2441,7 @@ export function WorkspaceEditor({
         </aside>
       </div>
 
-      {/* 底部 56px 固定全局操作栏（对齐原型 bottom-bar） */}
+      {/* 底部 56px 固定全局操作栏 */}
       <footer className="fixed right-0 bottom-0 left-0 z-30 flex h-14 items-center justify-between border-t border-slate-200 bg-white/95 px-6 shadow-[0_-2px_10px_rgba(15,23,42,0.04)] backdrop-blur-xs">
         <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600">
           <span className="tabular-nums">
