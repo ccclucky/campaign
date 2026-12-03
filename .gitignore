@@ -67,3 +67,8 @@ lerna-debug.log*
 .claude/
 CLAUDE.local.md
 .codex/
+
+# Prototypes & Screenshots
+*.mhtml
+tiktok-bulk-ad-creator.html
+创建入口截图.png
