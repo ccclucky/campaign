@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { and, desc, eq, isNull, or } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, or, sql } from "drizzle-orm";
 import { getDb } from "@/db";
 import {
   adAccounts,
   adDrafts,
+  campaigns,
   creativeGroups,
   identities,
   mediaAssets,
   pixels,
+  platformDeployments,
   products,
   regionGroups,
   targetingPackages,
@@ -21,6 +23,7 @@ export async function GET(request: NextRequest) {
   try {
     const user = await requireAuth(request);
     const db = getDb();
+    const utcMonthStart = getUtcMonthStart(new Date());
 
     const [
       accountRows,
@@ -32,6 +35,8 @@ export async function GET(request: NextRequest) {
       regionPkgRows,
       targetingPkgRows,
       creativePkgRows,
+      existingCampaignRows,
+      quotaAggRows,
     ] = await Promise.all([
       db.select().from(adAccounts),
       db.select().from(identities),
@@ -63,9 +68,25 @@ export async function GET(request: NextRequest) {
         .from(creativeGroups)
         .where(eq(creativeGroups.userId, user.id))
         .orderBy(desc(creativeGroups.updatedAt)),
+      db
+        .select()
+        .from(campaigns)
+        .where(eq(campaigns.userId, user.id))
+        .orderBy(desc(campaigns.createdAt)),
+      db
+        .select({
+          used: sql<number>`coalesce(sum(${platformDeployments.adCount}), 0)::int`,
+        })
+        .from(platformDeployments)
+        .where(
+          and(
+            eq(platformDeployments.userId, user.id),
+            gte(platformDeployments.deployedAt, utcMonthStart)
+          )
+        ),
     ]);
 
-    const utcMonthStart = getUtcMonthStart(new Date());
+    const usedQuota = Number(quotaAggRows[0]?.used ?? 0);
     const activeDraft = activeDraftRows[0] ?? null;
 
     return NextResponse.json({
@@ -83,12 +104,20 @@ export async function GET(request: NextRequest) {
         creatives: creativePkgRows,
       },
       quota: {
-        used: 0,
+        used: usedQuota,
         limit: user.monthlyQuota,
-        remaining: user.monthlyQuota,
+        remaining: Math.max(0, user.monthlyQuota - usedQuota),
         periodStartUtc: utcMonthStart.toISOString(),
       },
-      existingCampaigns: [],
+      existingCampaigns: existingCampaignRows.map((c) => ({
+        id: c.id,
+        name: c.name,
+        objective: c.objective,
+        campaignType: c.campaignType,
+        budgetMode: c.budgetMode,
+        cboBudgetType: c.cboBudgetType,
+        cboBudgetAmount: c.cboBudgetAmount,
+      })),
       activeDraft: activeDraft
         ? {
             id: activeDraft.id,
