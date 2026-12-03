@@ -3,18 +3,24 @@ import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { getDbAsync } from "@/db";
 import { creativeGroups } from "@/db/schema";
-import { ctaSchema } from "@/contracts/ad-creator";
+import {
+  creativeExtensionsSchema,
+  ctaSchema,
+} from "@/contracts/ad-creator";
 import { requireAuth } from "@/lib/auth";
 import { AppError, handleRouteError } from "@/lib/errors";
 
 const createCreativePackageSchema = z.object({
   name: z.string().trim().min(1, "创意组名称不能为空").max(80),
-  assetIds: z.array(z.string().min(1)).min(1, "至少关联一个素材"),
-  adTexts: z.array(z.string().trim().min(1)).min(1, "至少包含一条非空广告文案"),
+  assetIds: z.array(z.string().min(1)).min(1, "至少关联一个素材").max(50),
+  adTexts: z
+    .array(z.string().trim().min(1))
+    .min(1, "至少包含一条非空广告文案")
+    .max(5),
   landingPageType: z.enum(["web", "app_store"]).default("web"),
   landingPageUrl: z.string().trim().min(1, "目标页 URL 不能为空"),
   cta: ctaSchema.default("查看详情"),
-  extensions: z.record(z.unknown()).default({}),
+  extensions: creativeExtensionsSchema.default({}),
 });
 
 export async function GET(request: NextRequest) {

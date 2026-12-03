@@ -304,8 +304,10 @@ describe("测试接缝 2：批量提交交互式事务、配额边界回滚、�
       {
         id: "reg_append_2",
         name: "追加日本区",
+        mode: "include",
         countries: ["日本 (JP)"],
         languages: ["日语"],
+        tags: [],
         sourcePackageId: null,
       },
     ];

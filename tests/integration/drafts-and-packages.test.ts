@@ -267,8 +267,10 @@ describe("工单 03：活跃草稿乐观锁、单活跃草稿唯一约束与常�
     draftPayload.regions[0] = {
       id: "reg_copy_1",
       name: "草稿修改后的英国区",
+      mode: "include",
       countries: ["英国 (GB)"],
       languages: ["英语"],
+      tags: [],
       sourcePackageId: savedRegionPkg.id,
     };
 

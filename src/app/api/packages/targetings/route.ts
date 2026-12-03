@@ -6,6 +6,8 @@ import { targetingPackages } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
 import { AppError, handleRouteError } from "@/lib/errors";
 
+import { targetingExtensionsSchema } from "@/contracts/ad-creator";
+
 const createTargetingPackageSchema = z.object({
   name: z.string().trim().min(1, "定向包名称不能为空").max(80),
   gender: z.enum(["all", "male", "female"]).default("all"),
@@ -13,7 +15,7 @@ const createTargetingPackageSchema = z.object({
   os: z.enum(["all", "ios", "android"]).default("all"),
   spendingPower: z.enum(["all", "high"]).default("all"),
   interests: z.array(z.string()).default([]),
-  extensions: z.record(z.unknown()).default({}),
+  extensions: targetingExtensionsSchema.default({}),
 });
 
 export async function GET(request: NextRequest) {

@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { Copy } from "lucide-react";
 import { apiFetch } from "@/lib/api-client";
+import { useWorkspaceStore } from "@/store/useWorkspaceStore";
 
 interface TaskItem {
   id: string;
@@ -63,6 +65,9 @@ export function TaskHistoryView({
   const [detail, setDetail] = useState<TaskDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [cloning, setCloning] = useState(false);
+
+  const cloneTaskToDraft = useWorkspaceStore((s) => s.cloneTaskToDraft);
 
   useEffect(() => {
     let active = true;
@@ -101,6 +106,16 @@ export function TaskHistoryView({
     };
   }, [selectedTaskId]);
 
+  async function handleClone(taskId: string) {
+    setCloning(true);
+    try {
+      await cloneTaskToDraft(taskId);
+      onBackToEditor();
+    } finally {
+      setCloning(false);
+    }
+  }
+
   return (
     <div className="mx-auto max-w-[1520px] px-5 pt-4 pb-12">
       <div className="mb-4 flex items-center justify-between rounded-lg border border-slate-200 bg-white px-5 py-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
@@ -109,16 +124,29 @@ export function TaskHistoryView({
             历史批量创建任务
           </h2>
           <p className="mt-0.5 text-xs text-slate-500">
-            按任务 ID 精确回看本任务原子落库的推广系列、广告组与跨平台分发记录
+            按任务 ID 精确回看本任务原子落库的推广系列、广告组与跨平台分发记录，并支持一键二次复制
           </p>
         </div>
-        <button
-          type="button"
-          onClick={onBackToEditor}
-          className="h-8 rounded-md bg-[#1668E3] px-4 text-xs font-medium text-white hover:bg-[#0F56C4]"
-        >
-          返回工作台继续创建
-        </button>
+        <div className="flex items-center gap-2">
+          {selectedTaskId && (
+            <button
+              type="button"
+              disabled={cloning}
+              onClick={() => void handleClone(selectedTaskId)}
+              className="inline-flex h-8 items-center gap-1.5 rounded-md border border-[#1668E3] bg-[#EFF6FF] px-3.5 text-xs font-medium text-[#1668E3] transition hover:bg-[#DBEAFE] disabled:opacity-50"
+            >
+              <Copy className="h-3.5 w-3.5" />
+              {cloning ? "复制中..." : "复制并编辑此任务"}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={onBackToEditor}
+            className="h-8 rounded-md bg-[#1668E3] px-4 text-xs font-medium text-white hover:bg-[#0F56C4]"
+          >
+            返回工作台继续创建
+          </button>
+        </div>
       </div>
 
       {loading ? (

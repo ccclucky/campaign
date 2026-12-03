@@ -9,6 +9,7 @@ import { WorkspaceEditor } from "@/components/WorkspaceEditor";
 import { SplitRulesModal } from "@/components/SplitRulesModal";
 import { PreviewDemoView } from "@/components/PreviewDemoView";
 import { TaskHistoryView } from "@/components/TaskHistoryView";
+import { AssetLibraryView } from "@/components/AssetLibraryView";
 import {
   useWorkspaceStore,
   type ActiveDraftEnvelope,
@@ -17,6 +18,8 @@ import {
   type MasterData,
   type RegionPackageItem,
   type TargetingPackageItem,
+  type TemplateItem,
+  type TitlePackageItem,
 } from "@/store/useWorkspaceStore";
 
 interface WorkspaceInitResponse {
@@ -26,7 +29,9 @@ interface WorkspaceInitResponse {
     regions: RegionPackageItem[];
     targetings: TargetingPackageItem[];
     creatives: CreativePackageItem[];
+    titles?: TitlePackageItem[];
   };
+  templates?: TemplateItem[];
   quota: {
     used: number;
     limit: number;
@@ -46,7 +51,7 @@ export default function HomePage() {
   const [entryModalOpen, setEntryModalOpen] = useState(false);
   const [splitModalOpen, setSplitModalOpen] = useState(false);
   const [activeView, setActiveView] = useState<
-    "workspace" | "preview" | "history"
+    "workspace" | "preview" | "history" | "assets"
   >("workspace");
   const [lastCreatedTaskId, setLastCreatedTaskId] = useState<string | null>(
     null
@@ -57,8 +62,11 @@ export default function HomePage() {
   const hydrate = useWorkspaceStore((s) => s.hydrate);
   const quota = useWorkspaceStore((s) => s.quota);
   const draft = useWorkspaceStore((s) => s.draft);
+  const templates = useWorkspaceStore((s) => s.templates);
   const existingCampaigns = useWorkspaceStore((s) => s.existingCampaigns);
   const updateDraft = useWorkspaceStore((s) => s.updateDraft);
+  const applyTemplate = useWorkspaceStore((s) => s.applyTemplate);
+  const cloneTaskToDraft = useWorkspaceStore((s) => s.cloneTaskToDraft);
 
   const loadWorkspace = useCallback(async () => {
     setLoading(true);
@@ -69,6 +77,7 @@ export default function HomePage() {
       hydrate({
         masterData: data.masterData,
         packages: data.packages,
+        templates: data.templates ?? [],
         quota: data.quota,
         existingCampaigns: data.existingCampaigns,
         activeDraft: data.activeDraft,
@@ -137,6 +146,17 @@ export default function HomePage() {
                   }`}
                 >
                   推广工作台
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveView("assets")}
+                  className={`rounded-md px-3 py-1.5 text-[13px] font-medium transition ${
+                    activeView === "assets"
+                      ? "bg-[#EFF6FF] text-[#1668E3]"
+                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                  }`}
+                >
+                  资产管理
                 </button>
                 <button
                   type="button"
@@ -214,6 +234,10 @@ export default function HomePage() {
               initialSelectedTaskId={lastCreatedTaskId}
               onBackToEditor={() => setActiveView("workspace")}
             />
+          ) : activeView === "assets" ? (
+            <AssetLibraryView
+              onBackToEditor={() => setActiveView("workspace")}
+            />
           ) : (
             <WorkspaceEditor
               onOpenEntryModal={() => setEntryModalOpen(true)}
@@ -244,6 +268,7 @@ export default function HomePage() {
         open={entryModalOpen}
         hasActiveDraft={hasServerDraft}
         existingCampaigns={existingCampaigns}
+        templates={templates}
         quota={quota}
         onClose={() => setEntryModalOpen(false)}
         onResumeLastDraft={() => {
@@ -288,6 +313,16 @@ export default function HomePage() {
                 prev.splitRules.creative === "ad" ? "ad" : "ad_group",
             },
           }));
+          setEntryModalOpen(false);
+          setActiveView("workspace");
+        }}
+        onApplyTemplate={(tpl) => {
+          applyTemplate(tpl);
+          setEntryModalOpen(false);
+          setActiveView("workspace");
+        }}
+        onCloneTask={async (taskId) => {
+          await cloneTaskToDraft(taskId);
           setEntryModalOpen(false);
           setActiveView("workspace");
         }}

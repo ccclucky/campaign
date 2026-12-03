@@ -4,6 +4,7 @@ import { getDbAsync } from "@/db";
 import {
   adAccounts,
   adDrafts,
+  adTitlePackages,
   campaigns,
   creativeGroups,
   identities,
@@ -32,9 +33,11 @@ export async function GET(request: NextRequest) {
       pixelRows,
       assetRows,
       activeDraftRows,
+      templateRows,
       regionPkgRows,
       targetingPkgRows,
       creativePkgRows,
+      titlePkgRows,
       existingCampaignRows,
       quotaAggRows,
     ] = await Promise.all([
@@ -55,6 +58,11 @@ export async function GET(request: NextRequest) {
         .limit(1),
       db
         .select()
+        .from(adDrafts)
+        .where(and(eq(adDrafts.userId, user.id), eq(adDrafts.isTemplate, true)))
+        .orderBy(desc(adDrafts.updatedAt)),
+      db
+        .select()
         .from(regionGroups)
         .where(eq(regionGroups.userId, user.id))
         .orderBy(desc(regionGroups.updatedAt)),
@@ -68,6 +76,11 @@ export async function GET(request: NextRequest) {
         .from(creativeGroups)
         .where(eq(creativeGroups.userId, user.id))
         .orderBy(desc(creativeGroups.updatedAt)),
+      db
+        .select()
+        .from(adTitlePackages)
+        .where(eq(adTitlePackages.userId, user.id))
+        .orderBy(desc(adTitlePackages.updatedAt)),
       db
         .select()
         .from(campaigns)
@@ -102,7 +115,15 @@ export async function GET(request: NextRequest) {
         regions: regionPkgRows,
         targetings: targetingPkgRows,
         creatives: creativePkgRows,
+        titles: titlePkgRows,
       },
+      templates: templateRows.map((t) => ({
+        id: t.id,
+        name: t.name,
+        payload: t.payload,
+        createdAt: t.createdAt.toISOString(),
+        updatedAt: t.updatedAt.toISOString(),
+      })),
       quota: {
         used: usedQuota,
         limit: user.monthlyQuota,

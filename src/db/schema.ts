@@ -142,6 +142,21 @@ export const creativeGroups = pgTable("creative_groups", {
     .notNull(),
 });
 
+export const adTitlePackages = pgTable("ad_title_packages", {
+  id: uuid("id").defaultRandom().primaryKey(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull(),
+  titles: jsonb("titles").$type<string[]>().notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .defaultNow()
+    .notNull(),
+});
+
 // ================= 活跃草稿层（单用户至多 1 条活跃草稿 + 乐观锁） =================
 
 export const adDrafts = pgTable(
@@ -322,6 +337,7 @@ export type MediaAssetRecord = typeof mediaAssets.$inferSelect;
 export type RegionGroupRecord = typeof regionGroups.$inferSelect;
 export type TargetingPackageRecord = typeof targetingPackages.$inferSelect;
 export type CreativeGroupRecord = typeof creativeGroups.$inferSelect;
+export type AdTitlePackageRecord = typeof adTitlePackages.$inferSelect;
 export type AdDraftRecord = typeof adDrafts.$inferSelect;
 export type AdTaskRecord = typeof adTasks.$inferSelect;
 export type CampaignRecord = typeof campaigns.$inferSelect;
