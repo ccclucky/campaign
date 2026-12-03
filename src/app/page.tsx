@@ -4,22 +4,25 @@ import React, { useCallback, useEffect, useState } from "react";
 import { apiFetch, onUnauthorized } from "@/lib/api-client";
 import { AuthModal, type AuthUser } from "@/components/AuthModal";
 import { OnboardingModal } from "@/components/OnboardingModal";
+import { EntryModal } from "@/components/EntryModal";
+import { WorkspaceEditor } from "@/components/WorkspaceEditor";
+import {
+  useWorkspaceStore,
+  type ActiveDraftEnvelope,
+  type CreativePackageItem,
+  type ExistingCampaignOption,
+  type MasterData,
+  type RegionPackageItem,
+  type TargetingPackageItem,
+} from "@/store/useWorkspaceStore";
 
 interface WorkspaceInitResponse {
   user: AuthUser;
-  masterData: {
-    adAccounts: Array<{ id: string; platform: string; name: string }>;
-    identities: Array<{ id: string; platform: string; adAccountId: string; name: string }>;
-    products: Array<{ id: string; name: string; category: string; defaultUrl: string }>;
-    pixels: Array<{ id: string; platform: string; adAccountId: string; name: string }>;
-    mediaAssets: Array<{
-      id: string;
-      name: string;
-      type: string;
-      coverUrl: string;
-      aspectRatio: string;
-      durationSec: number | null;
-    }>;
+  masterData: MasterData;
+  packages: {
+    regions: RegionPackageItem[];
+    targetings: TargetingPackageItem[];
+    creatives: CreativePackageItem[];
   };
   quota: {
     used: number;
@@ -27,7 +30,8 @@ interface WorkspaceInitResponse {
     remaining: number;
     periodStartUtc: string;
   };
-  existingCampaigns: Array<{ id: string; name: string }>;
+  existingCampaigns: ExistingCampaignOption[];
+  activeDraft: ActiveDraftEnvelope | null;
   features: {
     blobUploadEnabled: boolean;
   };
@@ -35,30 +39,41 @@ interface WorkspaceInitResponse {
 
 export default function HomePage() {
   const [user, setUser] = useState<AuthUser | null>(null);
-  const [initData, setInitData] = useState<WorkspaceInitResponse | null>(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [entryModalOpen, setEntryModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [hasServerDraft, setHasServerDraft] = useState(false);
+
+  const hydrate = useWorkspaceStore((s) => s.hydrate);
+  const quota = useWorkspaceStore((s) => s.quota);
+  const existingCampaigns = useWorkspaceStore((s) => s.existingCampaigns);
+  const updateDraft = useWorkspaceStore((s) => s.updateDraft);
 
   const loadWorkspace = useCallback(async () => {
     setLoading(true);
     try {
       const data = await apiFetch<WorkspaceInitResponse>("/api/workspace/init");
       setUser(data.user);
-      setInitData(data);
+      setHasServerDraft(Boolean(data.activeDraft));
+      hydrate({
+        masterData: data.masterData,
+        packages: data.packages,
+        quota: data.quota,
+        existingCampaigns: data.existingCampaigns,
+        activeDraft: data.activeDraft,
+      });
       setAuthModalOpen(false);
     } catch {
       setUser(null);
-      setInitData(null);
       setAuthModalOpen(true);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [hydrate]);
 
   useEffect(() => {
     const unsubscribe = onUnauthorized(() => {
       setUser(null);
-      setInitData(null);
       setAuthModalOpen(true);
     });
     void loadWorkspace();
@@ -71,14 +86,13 @@ export default function HomePage() {
       suppressUnauthorizedEvent: true,
     });
     setUser(null);
-    setInitData(null);
     setAuthModalOpen(true);
   }
 
   return (
     <div className="min-h-screen bg-slate-50">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-7xl items-center justify-between px-6 py-3">
+        <div className="mx-auto flex max-w-[1440px] items-center justify-between px-4 py-3 lg:px-6">
           <div className="flex items-center gap-3">
             <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-600 text-sm font-bold text-white">
               BA
@@ -93,18 +107,23 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-4">
-            {initData && (
-              <div className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-700">
-                本月已创建广告{" "}
-                <strong className="font-semibold text-slate-900">
-                  {initData.quota.used}
-                </strong>{" "}
-                / {initData.quota.limit} 个（UTC）
-              </div>
-            )}
-            {user ? (
-              <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3">
+            {user && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setEntryModalOpen(true)}
+                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100"
+                >
+                  创建入口
+                </button>
+                <div className="hidden rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-700 sm:block">
+                  本月配额{" "}
+                  <strong className="font-semibold text-slate-900">
+                    {quota.used}
+                  </strong>{" "}
+                  / {quota.limit}
+                </div>
                 <span className="text-sm font-medium text-slate-700">
                   {user.username}
                   {user.isGuest ? "（访客）" : ""}
@@ -114,10 +133,11 @@ export default function HomePage() {
                   onClick={handleLogout}
                   className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-100"
                 >
-                  退出登录
+                  退出
                 </button>
-              </div>
-            ) : (
+              </>
+            )}
+            {!user && (
               <button
                 type="button"
                 onClick={() => setAuthModalOpen(true)}
@@ -130,43 +150,13 @@ export default function HomePage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-7xl px-6 py-8">
+      <main>
         {loading ? (
-          <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
-            正在加载独立工作区与全局主数据...
+          <div className="mx-auto max-w-4xl px-6 py-16 text-center text-sm text-slate-500">
+            正在加载独立工作区与活跃草稿...
           </div>
-        ) : initData ? (
-          <div className="grid gap-6 md:grid-cols-3">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
-              <div className="text-xs font-medium text-slate-500">可用广告账户</div>
-              <div className="mt-2 text-2xl font-semibold text-slate-900">
-                {initData.masterData.adAccounts.length} 个
-              </div>
-              <p className="mt-1 text-xs text-slate-500">
-                覆盖 TikTok 与 Meta 跨平台渠道主数据
-              </p>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
-              <div className="text-xs font-medium text-slate-500">预置与个人素材</div>
-              <div className="mt-2 text-2xl font-semibold text-slate-900">
-                {initData.masterData.mediaAssets.length} 套
-              </div>
-              <p className="mt-1 text-xs text-slate-500">
-                {initData.features.blobUploadEnabled
-                  ? "已启用 Vercel Blob 上传"
-                  : "当前使用预置静态素材库模式"}
-              </p>
-            </div>
-            <div className="rounded-2xl border border-slate-200 bg-white p-5">
-              <div className="text-xs font-medium text-slate-500">本月剩余配额</div>
-              <div className="mt-2 text-2xl font-semibold text-indigo-600">
-                {initData.quota.remaining} / {initData.quota.limit}
-              </div>
-              <p className="mt-1 text-xs text-slate-500">
-                按 UTC 自然月自动刷新
-              </p>
-            </div>
-          </div>
+        ) : user ? (
+          <WorkspaceEditor onOpenEntryModal={() => setEntryModalOpen(true)} />
         ) : null}
       </main>
 
@@ -182,6 +172,54 @@ export default function HomePage() {
         onCompleted={(updatedUser) => {
           setUser(updatedUser);
           void loadWorkspace();
+        }}
+      />
+
+      <EntryModal
+        open={entryModalOpen}
+        hasActiveDraft={hasServerDraft}
+        existingCampaigns={existingCampaigns}
+        quota={quota}
+        onClose={() => setEntryModalOpen(false)}
+        onResumeLastDraft={() => setEntryModalOpen(false)}
+        onStartCreate={({ objective, campaignType }) => {
+          updateDraft((prev) => ({
+            ...prev,
+            entry: {
+              mode: "create",
+              targetCampaignId: null,
+              targetCampaignSnapshot: null,
+              campaignType,
+            },
+            basic: {
+              ...prev.basic,
+              objective,
+            },
+          }));
+          setEntryModalOpen(false);
+        }}
+        onStartAppend={(campaign) => {
+          updateDraft((prev) => ({
+            ...prev,
+            entry: {
+              mode: "append",
+              targetCampaignId: campaign.id,
+              targetCampaignSnapshot: campaign,
+              campaignType: campaign.campaignType,
+            },
+            basic: {
+              ...prev.basic,
+              objective: campaign.objective,
+            },
+            splitRules: {
+              region: "ad_group",
+              targeting: "ad_group",
+              bidding: "ad_group",
+              creative:
+                prev.splitRules.creative === "ad" ? "ad" : "ad_group",
+            },
+          }));
+          setEntryModalOpen(false);
         }}
       />
     </div>
