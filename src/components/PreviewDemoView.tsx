@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import type { Platform } from "@/contracts/ad-creator";
-import { compileAdPlan } from "@/domain/compiler";
+import { compileAdPlan, type CompiledAdGroup } from "@/domain/compiler";
 import {
   validateAdGroupAcrossPlatforms,
   type AdapterMediaAssetInfo,
@@ -33,8 +33,9 @@ export function PreviewDemoView({
   const [activePlatform, setActivePlatform] = useState<Platform>(
     platforms[0] ?? "tiktok"
   );
-  // 逻辑广告组粒度单卡剔除集合（跨渠道同步生效，返回编辑重编译时自动重置）
+  const [viewMode, setViewMode] = useState<"flat" | "tree">("flat");
   const [excludedKeys, setExcludedKeys] = useState<Set<string>>(new Set());
+  const [keyword, setKeyword] = useState("");
   const [filterRegionId, setFilterRegionId] = useState<string>("all");
   const [filterTargetingId, setFilterTargetingId] = useState<string>("all");
   const [filterCreativeId, setFilterCreativeId] = useState<string>("all");
@@ -43,7 +44,6 @@ export function PreviewDemoView({
   >("all");
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  // 当前预览会话内固定幂等键，防止重复点击造成重复落库
   const [clientRequestId] = useState<string>(() => createRequestId());
 
   const compiled = useMemo(() => compileAdPlan(draft), [draft]);
@@ -94,13 +94,13 @@ export function PreviewDemoView({
   if (!compiled.ok) {
     return (
       <div className="mx-auto max-w-4xl px-6 py-12">
-        <div className="rounded-2xl border border-rose-200 bg-rose-50 p-6 text-rose-800">
+        <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-red-800">
           <h2 className="text-base font-semibold">无法进入预览演示</h2>
-          <p className="mt-2 text-sm">{compiled.message}</p>
+          <p className="mt-2 text-xs">{compiled.message}</p>
           <button
             type="button"
             onClick={onBackToEditor}
-            className="mt-4 rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700"
+            className="mt-4 h-8 rounded-md bg-red-600 px-4 text-xs font-medium text-white hover:bg-red-700"
           >
             返回工作台调整配置
           </button>
@@ -127,7 +127,6 @@ export function PreviewDemoView({
   const projectedUsed = quota.used + quotaDelta;
   const quotaExceeded = projectedUsed > quota.limit;
 
-  // 检查任一已选渠道是否存在未剔除的 error 卡片
   let unexcludedErrorCount = 0;
   for (const ag of retainedAdGroups) {
     const res = validationsByKey.get(ag.key);
@@ -154,7 +153,15 @@ export function PreviewDemoView({
     });
   }
 
+  const kw = keyword.trim().toLowerCase();
   const visibleAdGroups = compiled.adGroups.filter((ag) => {
+    if (
+      kw &&
+      !ag.name.toLowerCase().includes(kw) &&
+      !ag.campaignName.toLowerCase().includes(kw)
+    ) {
+      return false;
+    }
     if (filterRegionId !== "all" && ag.regionTabId !== filterRegionId)
       return false;
     if (filterTargetingId !== "all" && ag.targetingTabId !== filterTargetingId)
@@ -198,74 +205,221 @@ export function PreviewDemoView({
     }
   }
 
+  function renderCard(ag: CompiledAdGroup) {
+    const excluded = excludedKeys.has(ag.key);
+    const validation = validationsByKey.get(ag.key)?.[currentPlatform];
+    const firstAd = ag.ads[0];
+    const firstAssetId = firstAd?.creative.assetIds[0];
+    const coverUrl = firstAssetId ? assetCoverById.get(firstAssetId) : undefined;
+
+    return (
+      <article
+        key={`${currentPlatform}-${ag.key}`}
+        className={`flex flex-col justify-between rounded-lg border bg-white p-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition ${
+          excluded
+            ? "border-dashed border-slate-300 bg-slate-50 opacity-50"
+            : validation?.status === "error"
+              ? "border-red-300 ring-1 ring-red-100"
+              : validation?.status === "warning"
+                ? "border-amber-300"
+                : "border-slate-200"
+        }`}
+      >
+        <div>
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="shrink-0 rounded bg-[#EFF6FF] px-1.5 py-0.5 font-mono text-[11px] font-bold text-[#1668E3] tabular-nums">
+                #{String(ag.globalIndex).padStart(2, "0")}
+              </span>
+              <span className="truncate text-[11.5px] font-medium text-slate-500">
+                {ag.campaignName}
+              </span>
+            </div>
+
+            {validation && (
+              <span
+                className={`shrink-0 rounded px-2 py-0.5 text-[11px] font-semibold ${
+                  validation.status === "pass"
+                    ? "bg-emerald-50 text-emerald-700"
+                    : validation.status === "warning"
+                      ? "bg-amber-50 text-amber-700"
+                      : "bg-red-50 text-red-700"
+                }`}
+              >
+                {validation.status === "pass"
+                  ? "Pass"
+                  : validation.status === "warning"
+                    ? "Warning"
+                    : "Error"}
+              </span>
+            )}
+          </div>
+
+          <h3 className="mt-2 break-all text-[13px] font-semibold text-slate-900">
+            {ag.name}
+          </h3>
+
+          <div className="mt-2.5 grid grid-cols-3 gap-2 rounded-md border border-slate-100 bg-slate-50 p-2.5 text-[11.5px]">
+            <div>
+              <div className="text-[10.5px] text-slate-400">地区与语言</div>
+              <div className="mt-0.5 truncate font-medium text-slate-800">
+                {ag.region.countries.join("、")}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10.5px] text-slate-400">定向画像</div>
+              <div className="mt-0.5 truncate font-medium text-slate-800">
+                {ag.targeting.gender} · {ag.targeting.ages.join(",")}
+              </div>
+            </div>
+            <div>
+              <div className="text-[10.5px] text-slate-400">预算与出价</div>
+              <div className="mt-0.5 truncate font-mono font-medium text-slate-800 tabular-nums">
+                {ag.budgetMaskedByCbo
+                  ? `CBO · $${ag.bidding.bidAmount}`
+                  : `$${ag.effectiveBudgetAmount} · $${ag.bidding.bidAmount}`}
+              </div>
+            </div>
+          </div>
+
+          <div className="mt-2.5 flex gap-2.5 rounded-md border border-slate-100 bg-white p-2">
+            {coverUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={coverUrl}
+                alt={firstAd?.creativeName ?? "素材封面"}
+                className="h-14 w-11 shrink-0 rounded object-cover"
+              />
+            ) : (
+              <div className="flex h-14 w-11 shrink-0 items-center justify-center rounded bg-slate-100 text-[10px] text-slate-400">
+                无素材
+              </div>
+            )}
+            <div className="min-w-0 flex-1 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-medium text-slate-800">
+                  {ag.ads.length} 条广告 · {firstAd?.creative.cta}
+                </span>
+              </div>
+              <p className="mt-0.5 line-clamp-1 text-[11.5px] text-slate-600">
+                {firstAd?.creative.adTexts[0] || "（未填写文案）"}
+              </p>
+              <div className="mt-0.5 truncate font-mono text-[10.5px] text-[#1668E3]">
+                {firstAd?.creative.landingPageUrl || "（未填写落地页）"}
+              </div>
+            </div>
+          </div>
+
+          {validation && validation.messages.length > 0 && (
+            <ul className="mt-2.5 space-y-1 rounded-md bg-slate-50 p-2 text-[11px]">
+              {validation.messages.map((m, idx) => (
+                <li
+                  key={`${m.code}-${idx}`}
+                  className={
+                    m.level === "error"
+                      ? "font-medium text-red-700"
+                      : "text-amber-700"
+                  }
+                >
+                  • [{m.level.toUpperCase()}] {m.message}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+
+        <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-2.5">
+          <span className="text-[11px] text-slate-400">
+            {excluded ? "已从提交列表剔除" : "随本次任务原子落库"}
+          </span>
+          <button
+            type="button"
+            onClick={() => toggleExclude(ag.key)}
+            className={`h-6 rounded border px-2.5 text-[11px] font-medium transition ${
+              excluded
+                ? "border-[#BFDBFE] bg-[#EFF6FF] text-[#1668E3]"
+                : "border-slate-300 bg-white text-slate-600 hover:border-red-300 hover:text-red-600"
+            }`}
+          >
+            {excluded ? "恢复" : "剔除"}
+          </button>
+        </div>
+      </article>
+    );
+  }
+
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-6 lg:px-6">
-      {/* 顶部三层汇总与配额进度条 */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+    <div className="mx-auto max-w-[1520px] px-5 pt-4 pb-20">
+      {/* 顶部三层汇总与配额进度面板 */}
+      <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1 text-xs font-semibold text-indigo-700">
-              预览演示 · 所见即所得成品卡片
+            <div className="flex items-center gap-2">
+              <span className="rounded border border-[#BFDBFE] bg-[#EFF6FF] px-2 py-0.5 text-[11px] font-semibold text-[#1668E3]">
+                预览演示
+              </span>
+              <span className="font-mono text-xs text-slate-500">
+                {compiled.formula.expression}
+              </span>
             </div>
-            <h2 className="mt-2 text-xl font-bold text-slate-900">
+            <h2 className="mt-2 font-mono text-lg font-bold text-slate-900 tabular-nums">
               {retainedCampaignKeys.size} 个推广系列 · {retainedAdGroups.length}{" "}
               个广告组 · {retainedAdsCount} 条广告
               {excludedKeys.size > 0 && (
-                <span className="ml-2 text-sm font-normal text-slate-500">
+                <span className="ml-2 font-sans text-xs font-normal text-slate-500">
                   （已剔除 {excludedKeys.size} 个逻辑广告组，跨渠道同步生效）
                 </span>
               )}
             </h2>
-            <p className="mt-1 text-xs text-slate-500">
-              笛卡尔积公式溯源：{compiled.formula.expression} · 本次分发渠道：
-              {platforms.map((p) => p.toUpperCase()).join(" + ")}
-            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <button
               type="button"
               onClick={onBackToEditor}
-              className="rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 hover:bg-slate-50"
+              className="h-8 rounded-md border border-slate-300 bg-white px-4 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
-              返回继续编辑
+              返回修改配置
             </button>
             <button
               type="button"
               disabled={!canSubmit}
               onClick={handleConfirmSubmit}
-              className="rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-8 rounded-md bg-[#1668E3] px-4 text-xs font-semibold text-white transition hover:bg-[#0F56C4] disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting
-                ? "事务提交落库中..."
+                ? "事务提交中..."
                 : `确认创建并保存（消耗 ${quotaDelta} 配额）`}
             </button>
           </div>
         </div>
 
-        {/* 月度配额进度与阻断提示 */}
-        <div className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="text-slate-700">
-              月度配额占用预估：当月已用{" "}
-              <strong>{quota.used}</strong> + 本次（{retainedAdsCount} 广告 ×{" "}
-              {platforms.length} 渠道 = <strong>{quotaDelta}</strong>）={" "}
+        <div className="mt-4 rounded-md border border-slate-200 bg-slate-50 px-3.5 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+            <span className="text-slate-600">
+              月度配额占用预估：已用{" "}
+              <strong className="font-mono text-slate-900">{quota.used}</strong>{" "}
+              + 本次（{retainedAdsCount} 广告 × {platforms.length} 渠道 ={" "}
+              <strong className="font-mono text-slate-900">{quotaDelta}</strong>
+              ）={" "}
               <strong
-                className={quotaExceeded ? "text-rose-600" : "text-indigo-700"}
+                className={`font-mono ${
+                  quotaExceeded ? "text-red-600" : "text-[#1668E3]"
+                }`}
               >
                 {projectedUsed} / {quota.limit}
               </strong>
             </span>
             {quotaExceeded && (
-              <span className="font-semibold text-rose-600">
-                已超出月度上限 {quota.limit}，请剔除部分卡片或返回缩减维度
+              <span className="font-semibold text-red-600">
+                超出月度上限 {quota.limit}，请剔除部分卡片或缩减维度
               </span>
             )}
           </div>
-          <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-200">
+          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200">
             <div
               className={`h-full rounded-full transition-all ${
-                quotaExceeded ? "bg-rose-500" : "bg-indigo-600"
+                quotaExceeded ? "bg-red-500" : "bg-[#1668E3]"
               }`}
               style={{
                 width: `${Math.min(
@@ -278,43 +432,76 @@ export function PreviewDemoView({
         </div>
 
         {unexcludedErrorCount > 0 && (
-          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
-            存在 <strong>{unexcludedErrorCount}</strong>{" "}
-            项未剔除的平台适配器硬性错误（Error），请返回修复配置或直接剔除对应卡片后再提交。
+          <div className="mt-3 rounded-md border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700">
+            存在 <strong>{unexcludedErrorCount}</strong> 项未剔除的平台适配器
+            Error 错误，请返回修复或剔除对应卡片后再提交。
           </div>
         )}
-
         {submitError && (
-          <div className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
+          <div className="mt-3 rounded-md border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700">
             提交失败：{submitError}
           </div>
         )}
       </div>
 
-      {/* 渠道 Tab 切换与维度筛选栏 */}
-      <div className="mt-5 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-3.5 shadow-xs">
-        <div className="flex items-center gap-2">
-          {platforms.map((plat) => (
+      {/* 工具栏：渠道 Tab + 平铺/树状视图切换 + 筛选 */}
+      <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-white px-4 py-2.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="flex rounded-md border border-slate-200 bg-slate-50 p-0.5">
+            {platforms.map((plat) => (
+              <button
+                key={plat}
+                type="button"
+                onClick={() => setActivePlatform(plat)}
+                className={`h-7 rounded px-3 text-xs font-semibold transition ${
+                  currentPlatform === plat
+                    ? "bg-white text-[#1668E3] shadow-xs"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                {plat === "tiktok" ? "TikTok Ads" : "Meta Ads"}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex rounded-md border border-slate-200 bg-slate-50 p-0.5">
             <button
-              key={plat}
               type="button"
-              onClick={() => setActivePlatform(plat)}
-              className={`rounded-xl px-4 py-2 text-sm font-semibold transition ${
-                currentPlatform === plat
-                  ? "bg-indigo-600 text-white"
-                  : "bg-slate-100 text-slate-700 hover:bg-slate-200"
+              onClick={() => setViewMode("flat")}
+              className={`h-7 rounded px-2.5 text-xs font-medium transition ${
+                viewMode === "flat"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600"
               }`}
             >
-              {plat === "tiktok" ? "TikTok Ads 预览" : "Meta Ads 预览"}
+              平铺卡片视图
             </button>
-          ))}
+            <button
+              type="button"
+              onClick={() => setViewMode("tree")}
+              className={`h-7 rounded px-2.5 text-xs font-medium transition ${
+                viewMode === "tree"
+                  ? "bg-white text-slate-900 shadow-xs"
+                  : "text-slate-600"
+              }`}
+            >
+              推广系列树状视图
+            </button>
+          </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
+        <div className="flex flex-wrap items-center gap-1.5 text-xs">
+          <input
+            type="text"
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            placeholder="搜索广告组或系列名称..."
+            className="h-7 w-40 rounded-[5px] border border-slate-300 bg-white px-2.5 text-xs outline-none focus:border-[#1668E3]"
+          />
           <select
             value={filterRegionId}
             onChange={(e) => setFilterRegionId(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+            className="h-7 rounded-[5px] border border-slate-300 bg-white px-2"
           >
             <option value="all">全部地区组</option>
             {draft.regions.map((r) => (
@@ -323,11 +510,10 @@ export function PreviewDemoView({
               </option>
             ))}
           </select>
-
           <select
             value={filterTargetingId}
             onChange={(e) => setFilterTargetingId(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+            className="h-7 rounded-[5px] border border-slate-300 bg-white px-2"
           >
             <option value="all">全部定向包</option>
             {draft.targetings.map((t) => (
@@ -336,11 +522,10 @@ export function PreviewDemoView({
               </option>
             ))}
           </select>
-
           <select
             value={filterCreativeId}
             onChange={(e) => setFilterCreativeId(e.target.value)}
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+            className="h-7 rounded-[5px] border border-slate-300 bg-white px-2"
           >
             <option value="all">全部创意组</option>
             {draft.creatives.map((c) => (
@@ -349,7 +534,6 @@ export function PreviewDemoView({
               </option>
             ))}
           </select>
-
           <select
             value={filterStatus}
             onChange={(e) =>
@@ -357,172 +541,59 @@ export function PreviewDemoView({
                 e.target.value as "all" | "pass" | "warning" | "error"
               )
             }
-            className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5"
+            className="h-7 rounded-[5px] border border-slate-300 bg-white px-2"
           >
-            <option value="all">全部校验状态</option>
-            <option value="pass">通过（Pass）</option>
-            <option value="warning">提醒（Warning）</option>
-            <option value="error">阻断错误（Error）</option>
+            <option value="all">全部校验</option>
+            <option value="pass">Pass</option>
+            <option value="warning">Warning</option>
+            <option value="error">Error</option>
           </select>
+          {excludedKeys.size > 0 && (
+            <button
+              type="button"
+              onClick={() => setExcludedKeys(new Set())}
+              className="h-7 rounded-[5px] border border-slate-300 bg-white px-2.5 text-xs text-slate-600 hover:text-[#1668E3]"
+            >
+              恢复全部剔除
+            </button>
+          )}
         </div>
       </div>
 
-      {/* 成品广告组卡片网格 */}
-      <div className="mt-5 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {visibleAdGroups.map((ag) => {
-          const excluded = excludedKeys.has(ag.key);
-          const validation = validationsByKey.get(ag.key)?.[currentPlatform];
-          const firstAd = ag.ads[0];
-          const firstAssetId = firstAd?.creative.assetIds[0];
-          const coverUrl = firstAssetId
-            ? assetCoverById.get(firstAssetId)
-            : undefined;
-
-          return (
-            <article
-              key={`${currentPlatform}-${ag.key}`}
-              className={`flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-xs transition ${
-                excluded
-                  ? "border-slate-200 opacity-50"
-                  : validation?.status === "error"
-                    ? "border-rose-300 ring-1 ring-rose-100"
-                    : validation?.status === "warning"
-                      ? "border-amber-300"
-                      : "border-slate-200"
-              }`}
-            >
-              <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="rounded-md bg-slate-900 px-2 py-0.5 text-xs font-bold text-white">
-                      #{String(ag.globalIndex).padStart(2, "0")}
-                    </span>
-                    <span className="truncate rounded-full bg-indigo-50 px-2.5 py-0.5 text-[11px] font-medium text-indigo-700">
-                      {ag.campaignName}
-                    </span>
-                  </div>
-
-                  {validation && (
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                        validation.status === "pass"
-                          ? "bg-emerald-50 text-emerald-700"
-                          : validation.status === "warning"
-                            ? "bg-amber-50 text-amber-700"
-                            : "bg-rose-50 text-rose-700"
-                      }`}
-                    >
-                      {validation.status === "pass"
-                        ? "校验通过"
-                        : validation.status === "warning"
-                          ? "存在提醒"
-                          : "阻断错误"}
-                    </span>
-                  )}
+      {/* 卡片展示区：平铺 vs 推广系列树状 */}
+      {viewMode === "flat" ? (
+        <div className="mt-4 grid gap-3.5 md:grid-cols-2 xl:grid-cols-3">
+          {visibleAdGroups.map((ag) => renderCard(ag))}
+        </div>
+      ) : (
+        <div className="mt-4 space-y-4">
+          {compiled.campaigns.map((cmp) => {
+            const cmpVisible = cmp.adGroups.filter((ag) =>
+              visibleAdGroups.some((v) => v.key === ag.key)
+            );
+            if (cmpVisible.length === 0) return null;
+            return (
+              <div
+                key={cmp.key}
+                className="overflow-hidden rounded-lg border border-slate-200 bg-white"
+              >
+                <div className="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-4 py-2.5 text-xs font-semibold text-slate-800">
+                  <span>
+                    推广系列：{cmp.name}（{cmp.objective} ·{" "}
+                    {cmp.budgetMode.toUpperCase()}）
+                  </span>
+                  <span className="font-mono text-slate-500 tabular-nums">
+                    {cmpVisible.length} 个广告组
+                  </span>
                 </div>
-
-                <h3 className="mt-3 break-all text-sm font-semibold text-slate-900">
-                  {ag.name}
-                </h3>
-
-                {/* 创意封面与首条文案 */}
-                <div className="mt-3 flex gap-3 rounded-xl bg-slate-50 p-3">
-                  {coverUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={coverUrl}
-                      alt={firstAd?.creativeName ?? "素材封面"}
-                      className="h-20 w-16 shrink-0 rounded-lg object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-20 w-16 shrink-0 items-center justify-center rounded-lg bg-slate-200 text-[10px] text-slate-500">
-                      无素材
-                    </div>
-                  )}
-                  <div className="min-w-0 flex-1 text-xs">
-                    <div className="font-medium text-slate-800">
-                      {ag.ads.length} 条广告 · CTA：{firstAd?.creative.cta}
-                    </div>
-                    <p className="mt-1 line-clamp-2 text-slate-600">
-                      {firstAd?.creative.adTexts[0] || "（未填写文案）"}
-                    </p>
-                    <div className="mt-1 truncate text-[11px] text-indigo-600">
-                      {firstAd?.creative.landingPageUrl || "（未填写落地页）"}
-                    </div>
-                  </div>
+                <div className="grid gap-3.5 p-4 md:grid-cols-2 xl:grid-cols-3">
+                  {cmpVisible.map((ag) => renderCard(ag))}
                 </div>
-
-                {/* 地区 / 定向 / 预算摘要 */}
-                <dl className="mt-3 space-y-1.5 text-xs text-slate-600">
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-slate-400">地区与语言</dt>
-                    <dd className="truncate text-right font-medium text-slate-800">
-                      {ag.region.countries.join("、")}（
-                      {ag.region.languages.join("/")}）
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-slate-400">定向画像</dt>
-                    <dd className="truncate text-right font-medium text-slate-800">
-                      {ag.targeting.gender} · {ag.targeting.ages.join(",")} ·{" "}
-                      {ag.targeting.os.toUpperCase()}
-                    </dd>
-                  </div>
-                  <div className="flex justify-between gap-2">
-                    <dt className="text-slate-400">预算与出价</dt>
-                    <dd className="truncate text-right font-medium text-slate-800">
-                      {ag.budgetMaskedByCbo
-                        ? `CBO 统一托管 · ${ag.bidding.bidStrategy} $${ag.bidding.bidAmount}`
-                        : `${
-                            ag.effectiveBudgetType === "lifetime"
-                              ? "总预算"
-                              : "日预算"
-                          } $${ag.effectiveBudgetAmount} · ${
-                            ag.bidding.bidStrategy
-                          } $${ag.bidding.bidAmount}`}
-                    </dd>
-                  </div>
-                </dl>
-
-                {/* 平台适配器校验提示列表 */}
-                {validation && validation.messages.length > 0 && (
-                  <ul className="mt-3 space-y-1 rounded-xl bg-slate-50 p-2.5 text-[11px]">
-                    {validation.messages.map((m, idx) => (
-                      <li
-                        key={`${m.code}-${idx}`}
-                        className={
-                          m.level === "error"
-                            ? "font-medium text-rose-700"
-                            : "text-amber-700"
-                        }
-                      >
-                        • [{m.level.toUpperCase()}] {m.message}
-                      </li>
-                    ))}
-                  </ul>
-                )}
               </div>
-
-              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
-                <span className="text-[11px] text-slate-400">
-                  {excluded ? "已从本次提交中剔除" : "将随本次任务落库"}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => toggleExclude(ag.key)}
-                  className={`rounded-lg px-3 py-1 text-xs font-medium transition ${
-                    excluded
-                      ? "bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
-                      : "border border-slate-300 text-slate-700 hover:bg-slate-100"
-                  }`}
-                >
-                  {excluded ? "恢复此卡片" : "剔除此卡片"}
-                </button>
-              </div>
-            </article>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }

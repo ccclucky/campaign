@@ -70,96 +70,105 @@ export function AuthModal({ open, onAuthenticated }: AuthModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4 backdrop-blur-[2px]"
       role="dialog"
       aria-modal="true"
       aria-labelledby="auth-modal-title"
     >
-      <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-xl">
-        <div className="mb-5">
-          <div className="inline-flex items-center gap-2 rounded-full bg-indigo-50 px-3 py-1 text-xs font-medium text-indigo-700">
-            跨平台广告批量创建工作台
+      <div className="w-full max-w-[420px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
+        <div className="border-b border-slate-100 bg-slate-50/70 px-6 py-4">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#1668E3] text-[11px] font-bold tracking-tight text-white">
+              BA
+            </span>
+            <span className="text-xs font-medium tracking-wide text-slate-500">
+              BULK AD CREATOR WORKSPACE
+            </span>
           </div>
           <h2
             id="auth-modal-title"
-            className="mt-3 text-xl font-semibold text-slate-900"
+            className="mt-2.5 text-[17px] font-semibold tracking-tight text-slate-900"
           >
             登录或自动创建独立工作区
           </h2>
-          <p className="mt-1 text-sm text-slate-500">
-            用户名已存在将校验密码，不存在则自动为您创建隔离工作区。
+          <p className="mt-1 text-xs leading-relaxed text-slate-500">
+            用户名已存在将校验密码；首次使用则自动为您初始化隔离工作区。
           </p>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label
-              htmlFor="auth-username"
-              className="mb-1 block text-sm font-medium text-slate-700"
-            >
-              用户名（2–32 字符）
-            </label>
-            <input
-              id="auth-username"
-              type="text"
-              required
-              minLength={2}
-              maxLength={32}
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="例如：media_buyer_01"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-            />
-          </div>
-
-          <div>
-            <label
-              htmlFor="auth-password"
-              className="mb-1 block text-sm font-medium text-slate-700"
-            >
-              密码（至少 6 位）
-            </label>
-            <input
-              id="auth-password"
-              type="password"
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="请输入密码"
-              className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
-            />
-          </div>
-
-          {errorMsg && (
-            <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-700">
-              {errorMsg}
+        <div className="p-6">
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div>
+              <label
+                htmlFor="auth-username"
+                className="mb-1.5 block text-xs font-medium text-slate-700"
+              >
+                用户名 <span className="text-slate-400">（2–32 字符）</span>
+              </label>
+              <input
+                id="auth-username"
+                type="text"
+                required
+                minLength={2}
+                maxLength={32}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="例如：media_buyer_01"
+                className="h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-[13px] text-slate-900 outline-none transition focus:border-[#1668E3] focus:ring-2 focus:ring-[#1668E3]/15"
+              />
             </div>
-          )}
+
+            <div>
+              <label
+                htmlFor="auth-password"
+                className="mb-1.5 block text-xs font-medium text-slate-700"
+              >
+                密码 <span className="text-slate-400">（至少 6 位）</span>
+              </label>
+              <input
+                id="auth-password"
+                type="password"
+                required
+                minLength={6}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="请输入密码"
+                className="h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-[13px] text-slate-900 outline-none transition focus:border-[#1668E3] focus:ring-2 focus:ring-[#1668E3]/15"
+              />
+            </div>
+
+            {errorMsg && (
+              <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                {errorMsg}
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={loading || guestLoading}
+              className="h-9 w-full rounded-md bg-[#1668E3] px-4 text-[13px] font-medium text-white transition hover:bg-[#0F56C4] disabled:opacity-60"
+            >
+              {loading ? "正在验证..." : "登录 / 自动开户"}
+            </button>
+          </form>
+
+          <div className="my-4 flex items-center gap-3">
+            <div className="h-px flex-1 bg-slate-200" />
+            <span className="text-[11px] text-slate-400">快速体验通道</span>
+            <div className="h-px flex-1 bg-slate-200" />
+          </div>
 
           <button
-            type="submit"
+            type="button"
+            onClick={handleGuestExperience}
             disabled={loading || guestLoading}
-            className="w-full rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-indigo-700 disabled:opacity-60"
+            className="h-9 w-full rounded-md border border-slate-300 bg-slate-50 px-4 text-[13px] font-medium text-slate-700 transition hover:border-slate-400 hover:bg-slate-100 disabled:opacity-60"
           >
-            {loading ? "登录中..." : "登录 / 自动创建工作区"}
+            {guestLoading
+              ? "正在初始化访客工作区..."
+              : "一键体验（随机访客 + 导入 2×2×1×2 演示数据）"}
           </button>
-        </form>
-
-        <div className="my-4 flex items-center gap-3">
-          <div className="h-px flex-1 bg-slate-200" />
-          <span className="text-xs text-slate-400">或零门槛快速体验</span>
-          <div className="h-px flex-1 bg-slate-200" />
         </div>
-
-        <button
-          type="button"
-          onClick={handleGuestExperience}
-          disabled={loading || guestLoading}
-          className="w-full rounded-lg border border-slate-300 bg-slate-50 px-4 py-2.5 text-sm font-medium text-slate-800 transition hover:bg-slate-100 disabled:opacity-60"
-        >
-          {guestLoading ? "正在初始化访客演示环境..." : "一键体验（随机访客 + 自动导入演示数据）"}
-        </button>
       </div>
     </div>
   );

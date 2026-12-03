@@ -102,83 +102,85 @@ export function TaskHistoryView({
   }, [selectedTaskId]);
 
   return (
-    <div className="mx-auto max-w-[1440px] px-4 py-6 lg:px-6">
-      <div className="mb-5 flex items-center justify-between">
+    <div className="mx-auto max-w-[1520px] px-5 pt-4 pb-12">
+      <div className="mb-4 flex items-center justify-between rounded-lg border border-slate-200 bg-white px-5 py-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
         <div>
-          <h2 className="text-xl font-bold text-slate-900">历史批量创建任务</h2>
-          <p className="text-xs text-slate-500">
-            按任务 ID 精确回看本任务落库的推广系列、广告组与跨平台分发记录
+          <h2 className="text-[15px] font-semibold text-slate-900">
+            历史批量创建任务
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-500">
+            按任务 ID 精确回看本任务原子落库的推广系列、广告组与跨平台分发记录
           </p>
         </div>
         <button
           type="button"
           onClick={onBackToEditor}
-          className="rounded-xl bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700"
+          className="h-8 rounded-md bg-[#1668E3] px-4 text-xs font-medium text-white hover:bg-[#0F56C4]"
         >
           返回工作台继续创建
         </button>
       </div>
 
       {loading ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500">
+        <div className="rounded-lg border border-slate-200 bg-white p-10 text-center text-xs text-slate-500">
           正在加载历史任务...
         </div>
       ) : tasks.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center text-sm text-slate-500">
+        <div className="rounded-lg border border-dashed border-slate-300 bg-white p-12 text-center text-xs text-slate-500">
           暂无已提交的历史任务。请先在工作台配置并进入「预览演示」点击「确认创建并保存」。
         </div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
-          {/* 左侧任务列表 */}
-          <div className="space-y-2.5">
+        <div className="grid gap-4 lg:grid-cols-[340px_1fr]">
+          <div className="space-y-2">
             {tasks.map((t) => (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setSelectedTaskId(t.id)}
-                className={`w-full rounded-2xl border p-4 text-left transition ${
+                className={`w-full rounded-lg border p-3.5 text-left transition ${
                   selectedTaskId === t.id
-                    ? "border-indigo-600 bg-indigo-50/70"
+                    ? "border-[#1668E3] bg-[#EFF6FF]/60"
                     : "border-slate-200 bg-white hover:border-slate-300"
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-medium text-white">
+                  <span className="rounded bg-slate-900 px-2 py-0.5 text-[11px] font-medium text-white">
                     {t.mode === "append" ? "追加模式" : "新建模式"}
                   </span>
-                  <span className="text-[11px] text-slate-500">
+                  <span className="font-mono text-[11px] text-slate-400">
                     {new Date(t.createdAt).toLocaleString()}
                   </span>
                 </div>
-                <div className="mt-2 text-sm font-semibold text-slate-900">
+                <div className="mt-2 font-mono text-[13px] font-semibold text-slate-900 tabular-nums">
                   {t.campaignsCount} 系列 · {t.adGroupsCount} 广告组 ·{" "}
                   {t.adsCount} 广告
                 </div>
-                <div className="mt-1 flex items-center justify-between text-xs text-slate-500">
+                <div className="mt-1 flex items-center justify-between text-[11.5px] text-slate-500">
                   <span>渠道：{t.platforms.join(" + ").toUpperCase()}</span>
-                  <span>消耗配额：{t.totalDeploymentsAdsCount}</span>
+                  <span className="font-mono tabular-nums">
+                    配额：{t.totalDeploymentsAdsCount}
+                  </span>
                 </div>
               </button>
             ))}
           </div>
 
-          {/* 右侧精确详情 */}
-          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
+          <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-[0_1px_2px_rgba(15,23,42,0.03)]">
             {detailLoading || !detail ? (
-              <div className="py-10 text-center text-sm text-slate-500">
+              <div className="py-10 text-center text-xs text-slate-500">
                 正在加载任务详情...
               </div>
             ) : (
-              <div className="space-y-6">
+              <div className="space-y-5">
                 <div>
-                  <h3 className="text-base font-semibold text-slate-900">
+                  <h3 className="text-[14px] font-semibold text-slate-900">
                     关联推广系列（{detail.campaigns.length}）
                   </h3>
-                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  <div className="mt-2.5 grid gap-2.5 sm:grid-cols-2">
                     {detail.campaigns.map((cmp) => (
                       <div
                         key={cmp.id}
-                        className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-xs"
+                        className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs"
                       >
                         <div className="font-semibold text-slate-900">
                           {cmp.name}
@@ -193,10 +195,10 @@ export function TaskHistoryView({
                 </div>
 
                 <div>
-                  <h3 className="text-base font-semibold text-slate-900">
+                  <h3 className="text-[14px] font-semibold text-slate-900">
                     本任务创建的广告组（{detail.adGroups.length}）
                   </h3>
-                  <div className="mt-3 space-y-2.5">
+                  <div className="mt-2.5 space-y-2">
                     {detail.adGroups.map((ag) => {
                       const agAds = detail.ads.filter(
                         (a) => a.adGroupId === ag.id
@@ -207,7 +209,7 @@ export function TaskHistoryView({
                       return (
                         <div
                           key={ag.id}
-                          className="rounded-xl border border-slate-200 p-4 text-xs"
+                          className="rounded-md border border-slate-200 p-3.5 text-xs"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
                             <span className="font-semibold text-slate-900">
@@ -217,14 +219,14 @@ export function TaskHistoryView({
                               {agDeps.map((dep) => (
                                 <span
                                   key={dep.id}
-                                  className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                                  className={`rounded px-2 py-0.5 font-mono text-[11px] font-medium ${
                                     dep.validationStatus === "pass"
                                       ? "bg-emerald-50 text-emerald-700"
                                       : "bg-amber-50 text-amber-700"
                                   }`}
                                 >
-                                  {dep.platform.toUpperCase()} ({dep.adCount} 广告 ·{" "}
-                                  {dep.validationStatus})
+                                  {dep.platform.toUpperCase()} ({dep.adCount}{" "}
+                                  广告 · {dep.validationStatus})
                                 </span>
                               ))}
                             </div>
