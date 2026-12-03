@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
+import { getDbAsync } from "@/db";
 import { users } from "@/db/schema";
 import { requireAuth, serializeUser } from "@/lib/auth";
 import { AppError, handleRouteError } from "@/lib/errors";
@@ -20,7 +20,7 @@ export async function POST(request: NextRequest) {
     }
 
     const { action } = onboardingSchema.parse(rawBody);
-    const db = getDb();
+    const db = await getDbAsync();
 
     let demoSummary = null;
     if (action === "import_demo") {

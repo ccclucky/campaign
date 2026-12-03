@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
-import { getDb } from "@/db";
+import { getDbAsync } from "@/db";
 import { users, type UserRecord } from "@/db/schema";
 import { getAuthSecret, isProduction } from "@/lib/env";
 import { AppError } from "@/lib/errors";
@@ -158,7 +158,7 @@ export async function getSessionUser(
   const payload = verifySessionToken(token);
   if (!payload) return null;
 
-  const db = getDb();
+  const db = await getDbAsync();
   const [user] = await db
     .select()
     .from(users)

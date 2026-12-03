@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { NextResponse } from "next/server";
-import { getDb } from "@/db";
+import { getDbAsync } from "@/db";
 import { users } from "@/db/schema";
 import { hashPassword, setSessionCookie, serializeUser } from "@/lib/auth";
 import { handleRouteError } from "@/lib/errors";
@@ -8,7 +8,7 @@ import { importDemoDataForUser } from "@/lib/demo-seed";
 
 export async function POST() {
   try {
-    const db = getDb();
+    const db = await getDbAsync();
     const suffix = crypto.randomBytes(3).toString("hex");
     const username = `guest_${suffix}`;
     const randomPassword = crypto.randomBytes(16).toString("hex");

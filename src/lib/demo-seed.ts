@@ -1,5 +1,5 @@
 import { and, eq } from "drizzle-orm";
-import { getDb } from "@/db";
+import { getDbAsync } from "@/db";
 import {
   adDrafts,
   creativeGroups,
@@ -30,7 +30,7 @@ export interface DemoImportSummary {
 export async function importDemoDataForUser(
   userId: string
 ): Promise<DemoImportSummary> {
-  const db = getDb();
+  const db = await getDbAsync();
   const demoPayload = createDemoDraftPayload();
 
   // 写入常用包

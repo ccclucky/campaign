@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
+import { getDbAsync } from "@/db";
 import { adDrafts } from "@/db/schema";
 import { workspaceDraftPayloadSchema } from "@/contracts/ad-creator";
 import { requireAuth } from "@/lib/auth";
@@ -16,7 +16,7 @@ const saveActiveDraftSchema = z.object({
 export async function GET(request: NextRequest) {
   try {
     const user = await requireAuth(request);
-    const db = getDb();
+    const db = await getDbAsync();
 
     const [draft] = await db
       .select()
@@ -49,7 +49,7 @@ export async function PUT(request: NextRequest) {
     }
 
     const parsed = saveActiveDraftSchema.parse(rawBody);
-    const db = getDb();
+    const db = await getDbAsync();
 
     const [existing] = await db
       .select()

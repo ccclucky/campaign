@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
+import { getDbAsync } from "@/db";
 import { creativeGroups } from "@/db/schema";
 import { ctaSchema } from "@/contracts/ad-creator";
 import { requireAuth } from "@/lib/auth";
@@ -20,7 +20,7 @@ const createCreativePackageSchema = z.object({
 export async function GET(request: NextRequest) {
   try {
     const user = await requireAuth(request);
-    const db = getDb();
+    const db = await getDbAsync();
     const rows = await db
       .select()
       .from(creativeGroups)
@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
       throw new AppError(422, "VALIDATION_ERROR", "请求体格式不正确");
     }
     const parsed = createCreativePackageSchema.parse(rawBody);
-    const db = getDb();
+    const db = await getDbAsync();
     const [created] = await db
       .insert(creativeGroups)
       .values({

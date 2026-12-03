@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { z } from "zod";
-import { getDb } from "@/db";
+import { getDbAsync } from "@/db";
 import { regionGroups } from "@/db/schema";
 import { requireAuth } from "@/lib/auth";
 import { AppError, handleRouteError } from "@/lib/errors";
@@ -15,7 +15,7 @@ const createRegionPackageSchema = z.object({
 export async function GET(request: NextRequest) {
   try {
     const user = await requireAuth(request);
-    const db = getDb();
+    const db = await getDbAsync();
     const rows = await db
       .select()
       .from(regionGroups)
@@ -35,7 +35,7 @@ export async function POST(request: NextRequest) {
       throw new AppError(422, "VALIDATION_ERROR", "请求体格式不正确");
     }
     const parsed = createRegionPackageSchema.parse(rawBody);
-    const db = getDb();
+    const db = await getDbAsync();
     const [created] = await db
       .insert(regionGroups)
       .values({

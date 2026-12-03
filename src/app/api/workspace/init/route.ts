@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, desc, eq, gte, isNull, or, sql } from "drizzle-orm";
-import { getDb } from "@/db";
+import { getDbAsync } from "@/db";
 import {
   adAccounts,
   adDrafts,
@@ -22,7 +22,7 @@ import { getUtcMonthStart } from "@/lib/quota";
 export async function GET(request: NextRequest) {
   try {
     const user = await requireAuth(request);
-    const db = getDb();
+    const db = await getDbAsync();
     const utcMonthStart = getUtcMonthStart(new Date());
 
     const [

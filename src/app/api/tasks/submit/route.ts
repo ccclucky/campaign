@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq, gte, isNull, or, sql } from "drizzle-orm";
 import { z } from "zod";
-import { getDb, withTransaction } from "@/db";
+import { getDbAsync, withTransaction } from "@/db";
 import {
   adGroups,
   ads,
@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
           "追加模式下必须指定合法的已有推广系列"
         );
       }
-      const readDbPre = getDb();
+      const readDbPre = await getDbAsync();
       const [dbTargetCampaign] = await readDbPre
         .select()
         .from(campaigns)
@@ -107,7 +107,7 @@ export async function POST(request: NextRequest) {
     }
 
     // 2. 拉取当前登录用户可见素材并执行双平台适配器校验
-    const readDb = getDb();
+    const readDb = await getDbAsync();
     const visibleAssets = await readDb
       .select()
       .from(mediaAssets)
