@@ -63,6 +63,60 @@ CREATE TABLE IF NOT EXISTS media_assets (
   duration_sec integer,
   created_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS region_groups (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  countries jsonb NOT NULL,
+  languages jsonb NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS targeting_packages (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  gender text NOT NULL DEFAULT 'all',
+  ages jsonb NOT NULL,
+  os text NOT NULL DEFAULT 'all',
+  spending_power text NOT NULL DEFAULT 'all',
+  interests jsonb NOT NULL,
+  extensions jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS creative_groups (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name text NOT NULL,
+  asset_ids jsonb NOT NULL,
+  ad_texts jsonb NOT NULL,
+  landing_page_type text NOT NULL DEFAULT 'web',
+  landing_page_url text NOT NULL,
+  cta text NOT NULL DEFAULT '查看详情',
+  extensions jsonb NOT NULL DEFAULT '{}'::jsonb,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS ad_drafts (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  name text NOT NULL DEFAULT '当前工作草稿',
+  is_active boolean NOT NULL DEFAULT true,
+  is_template boolean NOT NULL DEFAULT false,
+  payload jsonb NOT NULL,
+  version integer NOT NULL DEFAULT 1,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS ad_drafts_one_active_per_user_idx
+  ON ad_drafts (user_id)
+  WHERE is_active = true;
 `;
 
 export async function createTestDb(): Promise<TestDbContext> {

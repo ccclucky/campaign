@@ -1,3 +1,13 @@
+import { and, eq } from "drizzle-orm";
+import { getDb } from "@/db";
+import {
+  adDrafts,
+  creativeGroups,
+  regionGroups,
+  targetingPackages,
+} from "@/db/schema";
+import { createDemoDraftPayload } from "@/contracts/ad-creator";
+
 export interface DemoImportSummary {
   regionGroups: number;
   targetingPackages: number;
@@ -15,25 +25,93 @@ export interface DemoImportSummary {
 }
 
 /**
- * 为新登录用户或「一键体验」访客导入 2×2×1×2 演示数据。
- * 工单 01 阶段提供基础返回契约，工单 03 落地常用包与活跃草稿表后会同步写入数据库。
+ * 为新登录用户或「一键体验」访客写入一套 2×2×1×2 演示常用包与活跃工作草稿。
  */
 export async function importDemoDataForUser(
-  _userId: string
+  userId: string
 ): Promise<DemoImportSummary> {
-  void _userId;
+  const db = getDb();
+  const demoPayload = createDemoDraftPayload();
+
+  // 写入常用包
+  await db.insert(regionGroups).values(
+    demoPayload.regions.map((r) => ({
+      userId,
+      name: r.name,
+      countries: r.countries,
+      languages: r.languages,
+    }))
+  );
+
+  await db.insert(targetingPackages).values(
+    demoPayload.targetings.map((t) => ({
+      userId,
+      name: t.name,
+      gender: t.gender,
+      ages: t.ages,
+      os: t.os,
+      spendingPower: t.spendingPower,
+      interests: t.interests,
+      extensions: t.extensions,
+    }))
+  );
+
+  await db.insert(creativeGroups).values(
+    demoPayload.creatives.map((c) => ({
+      userId,
+      name: c.name,
+      assetIds: c.assetIds,
+      adTexts: c.adTexts,
+      landingPageType: c.landingPageType,
+      landingPageUrl: c.landingPageUrl,
+      cta: c.cta,
+      extensions: c.extensions,
+    }))
+  );
+
+  // 写入或更新当前活跃草稿
+  const [existing] = await db
+    .select()
+    .from(adDrafts)
+    .where(and(eq(adDrafts.userId, userId), eq(adDrafts.isActive, true)))
+    .limit(1);
+
+  if (existing) {
+    await db
+      .update(adDrafts)
+      .set({
+        payload: demoPayload,
+        version: existing.version + 1,
+        updatedAt: new Date(),
+      })
+      .where(eq(adDrafts.id, existing.id));
+  } else {
+    await db.insert(adDrafts).values({
+      userId,
+      name: "演示工作草稿 (2×2×1×2)",
+      isActive: true,
+      isTemplate: false,
+      payload: demoPayload,
+      version: 1,
+    });
+  }
+
   return {
-    regionGroups: 2,
-    targetingPackages: 2,
-    biddingTabs: 1,
-    creativeGroups: 2,
-    estimatedAdGroups: 8,
+    regionGroups: demoPayload.regions.length,
+    targetingPackages: demoPayload.targetings.length,
+    biddingTabs: demoPayload.biddings.length,
+    creativeGroups: demoPayload.creatives.length,
+    estimatedAdGroups:
+      demoPayload.regions.length *
+      demoPayload.targetings.length *
+      demoPayload.biddings.length *
+      demoPayload.creatives.length,
     presetConfig: {
       dimensions: {
-        regions: 2,
-        targetings: 2,
-        biddings: 1,
-        creatives: 2,
+        regions: demoPayload.regions.length,
+        targetings: demoPayload.targetings.length,
+        biddings: demoPayload.biddings.length,
+        creatives: demoPayload.creatives.length,
       },
     },
   };
