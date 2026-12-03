@@ -42,8 +42,51 @@ export async function POST(request: NextRequest) {
     const { clientRequestId, payload, excludedAdGroupKeys } =
       submitTaskSchema.parse(rawBody);
 
+    // 0. Append 模式下先从数据库读取真实的目标推广系列并强制覆写快照，防止客户端伪造或过期快照绕过 CBO/目标锁定
+    let effectivePayload = payload;
+    if (payload.entry.mode === "append") {
+      const targetId = payload.entry.targetCampaignId;
+      if (!targetId || !z.string().uuid().safeParse(targetId).success) {
+        throw new AppError(
+          422,
+          "MISSING_TARGET_CAMPAIGN",
+          "追加模式下必须指定合法的已有推广系列"
+        );
+      }
+      const readDbPre = getDb();
+      const [dbTargetCampaign] = await readDbPre
+        .select()
+        .from(campaigns)
+        .where(and(eq(campaigns.id, targetId), eq(campaigns.userId, user.id)))
+        .limit(1);
+
+      if (!dbTargetCampaign) {
+        throw new AppError(
+          404,
+          "TARGET_CAMPAIGN_NOT_FOUND",
+          "目标推广系列不存在或不属于当前登录用户"
+        );
+      }
+
+      effectivePayload = {
+        ...payload,
+        entry: {
+          ...payload.entry,
+          targetCampaignSnapshot: {
+            id: dbTargetCampaign.id,
+            name: dbTargetCampaign.name,
+            objective: dbTargetCampaign.objective as typeof payload.basic.objective,
+            campaignType: dbTargetCampaign.campaignType as typeof payload.entry.campaignType,
+            budgetMode: dbTargetCampaign.budgetMode as "abo" | "cbo",
+            cboBudgetType: dbTargetCampaign.cboBudgetType as "daily" | "lifetime" | null,
+            cboBudgetAmount: dbTargetCampaign.cboBudgetAmount,
+          },
+        },
+      };
+    }
+
     // 1. 服务端重新执行纯函数编译，绝不信任客户端传入的计数或编译结果
-    const compiled = compileAdPlan(payload);
+    const compiled = compileAdPlan(effectivePayload);
     if (!compiled.ok) {
       throw new AppError(422, compiled.errorCode, compiled.message, {
         formula: compiled.formula,

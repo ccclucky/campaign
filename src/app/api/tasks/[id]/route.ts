@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { and, eq, inArray } from "drizzle-orm";
+import { z } from "zod";
 import { getDb } from "@/db";
 import {
   adGroups,
@@ -18,6 +19,9 @@ export async function GET(
   try {
     const user = await requireAuth(request);
     const { id } = await context.params;
+    if (!z.string().uuid().safeParse(id).success) {
+      throw new AppError(404, "TASK_NOT_FOUND", "任务不存在或无权访问");
+    }
     const db = getDb();
 
     const [task] = await db

@@ -60,16 +60,31 @@ export async function POST(request: NextRequest) {
 
     // 自动创建新的独立登录用户（onboarding_completed 默认 false）
     const passwordHash = hashPassword(password);
-    const [created] = await db
-      .insert(users)
-      .values({
-        username,
-        passwordHash,
-        monthlyQuota: 300,
-        onboardingCompleted: false,
-        isGuest: false,
-      })
-      .returning();
+    let created;
+    try {
+      [created] = await db
+        .insert(users)
+        .values({
+          username,
+          passwordHash,
+          monthlyQuota: 300,
+          onboardingCompleted: false,
+          isGuest: false,
+        })
+        .returning();
+    } catch (insertErr: unknown) {
+      const pgCode =
+        (insertErr as { code?: string; cause?: { code?: string } })?.code ??
+        (insertErr as { cause?: { code?: string } })?.cause?.code;
+      if (pgCode === "23505") {
+        throw new AppError(
+          409,
+          "USERNAME_CONFLICT",
+          "该用户名刚刚已被注册，请重新输入密码登录"
+        );
+      }
+      throw insertErr;
+    }
 
     const response = NextResponse.json(
       {
