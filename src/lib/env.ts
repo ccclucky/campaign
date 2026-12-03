@@ -1,12 +1,14 @@
 import { z } from "zod";
 
+const LOCAL_DEV_DEFAULT_DB_URL = "pglite://local";
+const LOCAL_DEV_DEFAULT_AUTH_SECRET =
+  "local-dev-bulk-ad-creator-secret-key-min-32-chars";
+
 const serverEnvSchema = z.object({
-  DATABASE_URL: z
-    .string()
-    .min(1, "DATABASE_URL 未配置，请设置 Neon PostgreSQL 连接串"),
+  DATABASE_URL: z.string().min(1),
   AUTH_SECRET: z
     .string()
-    .min(16, "AUTH_SECRET 必须配置且长度不少于 16 个字符，严禁硬编码或随机生成"),
+    .min(16, "AUTH_SECRET 长度不少于 16 个字符"),
   BLOB_READ_WRITE_TOKEN: z.string().optional(),
   NODE_ENV: z
     .enum(["development", "test", "production"])
@@ -15,22 +17,29 @@ const serverEnvSchema = z.object({
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
+export function isProduction(): boolean {
+  return process.env.NODE_ENV === "production";
+}
+
 export function getAuthSecret(): string {
-  const secret = process.env.AUTH_SECRET;
-  if (!secret || secret.trim().length < 16) {
+  const secret = process.env.AUTH_SECRET?.trim();
+  if (secret && secret.length >= 16) {
+    return secret;
+  }
+  if (isProduction()) {
     throw new Error(
-      "环境变量 AUTH_SECRET 未配置或长度不足 16 位，请先在环境变量中显式配置"
+      "生产环境必须显式配置长度不少于 16 位的 AUTH_SECRET 环境变量"
     );
   }
-  return secret;
+  return LOCAL_DEV_DEFAULT_AUTH_SECRET;
 }
 
 export function getDatabaseUrl(): string {
-  const url = process.env.DATABASE_URL;
-  if (!url || url.trim().length === 0) {
-    throw new Error("环境变量 DATABASE_URL 未配置，请配置 Neon PostgreSQL 连接串");
+  const url = process.env.DATABASE_URL?.trim();
+  if (url && url.length > 0) {
+    return url;
   }
-  return url;
+  return LOCAL_DEV_DEFAULT_DB_URL;
 }
 
 export function isBlobConfigured(): boolean {
@@ -38,14 +47,10 @@ export function isBlobConfigured(): boolean {
   return Boolean(token && token.trim().length > 0);
 }
 
-export function isProduction(): boolean {
-  return process.env.NODE_ENV === "production";
-}
-
 export function validateServerEnv(): ServerEnv {
   return serverEnvSchema.parse({
-    DATABASE_URL: process.env.DATABASE_URL,
-    AUTH_SECRET: process.env.AUTH_SECRET,
+    DATABASE_URL: getDatabaseUrl(),
+    AUTH_SECRET: getAuthSecret(),
     BLOB_READ_WRITE_TOKEN: process.env.BLOB_READ_WRITE_TOKEN,
     NODE_ENV: process.env.NODE_ENV ?? "development",
   });

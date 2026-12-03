@@ -20,7 +20,7 @@ export async function getLocalPgliteDb(url: string): Promise<AppDb> {
     globalForPglite.__localPglitePromise = (async () => {
       try {
         const subPath = url.replace("pglite://", "").trim() || "local";
-        const dataDir = path.resolve(process.cwd(), ".next", "pglite", subPath);
+        const dataDir = path.resolve(process.cwd(), ".data", "pglite", subPath);
         fs.mkdirSync(dataDir, { recursive: true });
         const client = new PGlite(dataDir);
         await client.exec(CREATE_TABLES_SQL);

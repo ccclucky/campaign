@@ -27,7 +27,8 @@ next-env.d.ts
 # Vercel
 .vercel
 
-# Database / Local SQLite
+# Database / Local Data
+.data/
 *.db
 *.db-journal
 *.sqlite

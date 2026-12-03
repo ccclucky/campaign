@@ -24,7 +24,7 @@ export function getExtensionForMime(mime: string): string {
 }
 
 export function getLocalUploadsRoot(): string {
-  return path.resolve(process.cwd(), ".next", "uploads");
+  return path.resolve(process.cwd(), ".data", "uploads");
 }
 
 export function getUserUploadDir(userId: string): string {
