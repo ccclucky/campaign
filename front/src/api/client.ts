@@ -20,12 +20,18 @@ export async function apiRequest<T>(
   path: string,
   init: RequestInit = {}
 ): Promise<T> {
+  const isFormData =
+    typeof FormData !== "undefined" && init.body instanceof FormData;
+  const headers: Record<string, string> = isFormData
+    ? {}
+    : { "Content-Type": "application/json" };
+
   const response = await fetch(`/api${path}`, {
     ...init,
     credentials: "include",
     headers: {
-      "Content-Type": "application/json",
-      ...init.headers,
+      ...headers,
+      ...(init.headers as Record<string, string> | undefined),
     },
   });
 
