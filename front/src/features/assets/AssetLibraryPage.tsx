@@ -95,7 +95,7 @@ function TabButton({
       onClick={onClick}
       className={`rounded-lg px-3 py-1.5 text-xs font-medium transition-colors ${
         active
-          ? "bg-slate-900 text-white"
+          ? "bg-[#EFF6FF] text-[#1668E3]"
           : "bg-slate-100 text-slate-700 hover:bg-slate-200"
       }`}
     >

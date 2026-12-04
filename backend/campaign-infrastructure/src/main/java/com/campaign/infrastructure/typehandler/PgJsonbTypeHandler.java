@@ -13,13 +13,13 @@ import org.postgresql.util.PGobject;
 /**
  * PostgreSQL JSONB 强类型 MyBatis TypeHandler，杜绝 Map<String, Object> 弱类型透传。
  */
-public class PgJsonbTypeHandler<T> extends BaseTypeHandler<T> {
+public abstract class PgJsonbTypeHandler<T> extends BaseTypeHandler<T> {
 
     private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper().findAndRegisterModules();
 
     private final Class<T> type;
 
-    public PgJsonbTypeHandler(Class<T> type) {
+    protected PgJsonbTypeHandler(Class<T> type) {
         this.type = type;
     }
 

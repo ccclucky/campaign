@@ -1,151 +1,342 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
-import { BrowserRouter, Route, Routes } from "react-router-dom";
-import { apiRequest } from "@/api/client";
-import type {
-  MeResponse,
-  WorkspaceInitResponse,
-} from "@/api/generated/schema";
-import { AssetLibraryPage } from "@/features/assets/AssetLibraryPage";
-import { AuthPanel } from "@/features/auth/AuthPanel";
-import { HealthBanner } from "@/features/health/HealthBanner";
-import { TaskHistoryPage } from "@/features/tasks/TaskHistoryPage";
-import { WorkspacePage } from "@/features/workspace/WorkspacePage";
+import { useCallback, useEffect, useState } from "react";
+import { apiFetch, onUnauthorized } from "@/lib/api-client";
+import { AuthModal, type AuthUser } from "@/components/AuthModal";
+import { OnboardingModal } from "@/components/OnboardingModal";
+import { EntryModal } from "@/components/EntryModal";
+import { WorkspaceEditor } from "@/components/WorkspaceEditor";
+import { SplitRulesModal } from "@/components/SplitRulesModal";
+import { PreviewDemoView } from "@/components/PreviewDemoView";
+import { TaskHistoryView } from "@/components/TaskHistoryView";
+import { AssetLibraryView } from "@/components/AssetLibraryView";
+import {
+  useWorkspaceStore,
+  type ActiveDraftEnvelope,
+  type CreativePackageItem,
+  type ExistingCampaignOption,
+  type MasterData,
+  type RegionPackageItem,
+  type TargetingPackageItem,
+  type TemplateItem,
+  type TitlePackageItem,
+} from "@/store/useWorkspaceStore";
 
-type AppTab = "workspace" | "assets" | "tasks";
-
-function WorkspaceShell() {
-  const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState<AppTab>("workspace");
-
-  const authQuery = useQuery({
-    queryKey: ["auth", "me"],
-    queryFn: () => apiRequest<MeResponse>("/auth/me"),
-    retry: false,
-  });
-
-  const workspaceQuery = useQuery({
-    queryKey: ["workspace", "init"],
-    queryFn: () => apiRequest<WorkspaceInitResponse>("/workspace/init"),
-    enabled: Boolean(authQuery.data?.user),
-    retry: false,
-  });
-
-  const logoutMutation = useMutation({
-    mutationFn: () => apiRequest<void>("/auth/logout", { method: "POST" }),
-    onSuccess: async () => {
-      queryClient.removeQueries({ queryKey: ["workspace", "init"] });
-      await queryClient.invalidateQueries({ queryKey: ["auth", "me"] });
-    },
-  });
-
-  const currentUser = authQuery.data?.user;
-
-  return (
-    <main className="mx-auto max-w-6xl space-y-5 px-6 py-8">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
-            跨平台广告批量创建工作台
-          </h1>
-          <p className="text-sm text-slate-600">
-            Java 17 (Spring Boot 3 + MyBatis-Plus + Druid) + React 19 SPA
-          </p>
-        </div>
-
-        {currentUser && (
-          <div className="flex flex-wrap items-center gap-3">
-            <nav className="flex gap-1.5 rounded-lg border border-slate-200 bg-white p-1 text-xs">
-              <button
-                type="button"
-                onClick={() => setActiveTab("workspace")}
-                className={`rounded-md px-3 py-1 font-medium ${
-                  activeTab === "workspace"
-                    ? "bg-slate-900 text-white"
-                    : "text-slate-700 hover:bg-slate-100"
-                }`}
-              >
-                批量创建工作台
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("assets")}
-                className={`rounded-md px-3 py-1 font-medium ${
-                  activeTab === "assets"
-                    ? "bg-slate-900 text-white"
-                    : "text-slate-700 hover:bg-slate-100"
-                }`}
-              >
-                个人资产库
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab("tasks")}
-                className={`rounded-md px-3 py-1 font-medium ${
-                  activeTab === "tasks"
-                    ? "bg-slate-900 text-white"
-                    : "text-slate-700 hover:bg-slate-100"
-                }`}
-              >
-                历史任务
-              </button>
-            </nav>
-
-            <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
-              <span className="font-medium text-slate-900">
-                登录用户：{currentUser.username}
-                {currentUser.isGuest ? "（访客）" : ""}
-              </span>
-              {workspaceQuery.data && (
-                <span className="text-slate-500">
-                  月度配额：{workspaceQuery.data.quota.used}/
-                  {workspaceQuery.data.quota.limit}
-                </span>
-              )}
-              <button
-                type="button"
-                disabled={logoutMutation.isPending}
-                onClick={() => logoutMutation.mutate()}
-                className="rounded border border-slate-300 px-2 py-1 text-slate-700 hover:bg-slate-100"
-              >
-                退出登录
-              </button>
-            </div>
-          </div>
-        )}
-      </header>
-
-      <HealthBanner />
-
-      {authQuery.isLoading ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
-          正在检查当前登录会话...
-        </div>
-      ) : !currentUser ? (
-        <AuthPanel />
-      ) : workspaceQuery.isLoading || !workspaceQuery.data ? (
-        <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
-          正在初始化工作区主数据与个人资产库...
-        </div>
-      ) : activeTab === "workspace" ? (
-        <WorkspacePage workspace={workspaceQuery.data} />
-      ) : activeTab === "assets" ? (
-        <AssetLibraryPage workspace={workspaceQuery.data} />
-      ) : (
-        <TaskHistoryPage
-          onClonedToWorkspace={() => setActiveTab("workspace")}
-        />
-      )}
-    </main>
-  );
+interface WorkspaceInitResponse {
+  user: AuthUser;
+  masterData: MasterData;
+  packages: {
+    regions: RegionPackageItem[];
+    targetings: TargetingPackageItem[];
+    creatives: CreativePackageItem[];
+    titles?: TitlePackageItem[];
+  };
+  templates?: TemplateItem[];
+  quota: {
+    used: number;
+    limit: number;
+    remaining: number;
+    periodStartUtc: string;
+  };
+  existingCampaigns: ExistingCampaignOption[];
+  activeDraft: ActiveDraftEnvelope | null;
+  features: {
+    blobUploadEnabled: boolean;
+  };
 }
 
 export function App() {
+  const [user, setUser] = useState<AuthUser | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [entryModalOpen, setEntryModalOpen] = useState(false);
+  const [splitModalOpen, setSplitModalOpen] = useState(false);
+  const [activeView, setActiveView] = useState<
+    "workspace" | "preview" | "history" | "assets"
+  >("workspace");
+  const [lastCreatedTaskId, setLastCreatedTaskId] = useState<string | null>(
+    null
+  );
+  const [loading, setLoading] = useState(true);
+  const [hasServerDraft, setHasServerDraft] = useState(false);
+
+  const hydrate = useWorkspaceStore((s) => s.hydrate);
+  const quota = useWorkspaceStore((s) => s.quota);
+  const draft = useWorkspaceStore((s) => s.draft);
+  const templates = useWorkspaceStore((s) => s.templates);
+  const existingCampaigns = useWorkspaceStore((s) => s.existingCampaigns);
+  const updateDraft = useWorkspaceStore((s) => s.updateDraft);
+  const applyTemplate = useWorkspaceStore((s) => s.applyTemplate);
+  const cloneTaskToDraft = useWorkspaceStore((s) => s.cloneTaskToDraft);
+
+  const loadWorkspace = useCallback(async () => {
+    setLoading(true);
+    try {
+      const data = await apiFetch<WorkspaceInitResponse>("/api/workspace/init");
+      setUser(data.user);
+      setHasServerDraft(Boolean(data.activeDraft));
+      hydrate({
+        masterData: data.masterData,
+        packages: data.packages,
+        templates: data.templates ?? [],
+        quota: data.quota,
+        existingCampaigns: data.existingCampaigns,
+        activeDraft: data.activeDraft,
+      });
+      setAuthModalOpen(false);
+    } catch {
+      setUser(null);
+      setAuthModalOpen(true);
+    } finally {
+      setLoading(false);
+    }
+  }, [hydrate]);
+
+  useEffect(() => {
+    const unsubscribe = onUnauthorized(() => {
+      setUser(null);
+      setAuthModalOpen(true);
+    });
+    void loadWorkspace();
+    return unsubscribe;
+  }, [loadWorkspace]);
+
+  async function handleLogout() {
+    await apiFetch("/api/auth/logout", {
+      method: "POST",
+      suppressUnauthorizedEvent: true,
+    });
+    setUser(null);
+    setActiveView("workspace");
+    setAuthModalOpen(true);
+  }
+
+  const effectiveBudgetMode =
+    draft.entry.mode === "append" && draft.entry.targetCampaignSnapshot
+      ? draft.entry.targetCampaignSnapshot.budgetMode
+      : draft.campaign.budgetMode;
+
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="*" element={<WorkspaceShell />} />
-      </Routes>
-    </BrowserRouter>
+    <div className="min-h-screen bg-[#F5F6F8]">
+      <header className="sticky top-0 z-30 h-[52px] border-b border-slate-200 bg-white">
+        <div className="mx-auto flex h-full max-w-[1520px] items-center justify-between px-5">
+          <div className="flex items-center gap-6">
+            <button
+              type="button"
+              onClick={() => setActiveView("workspace")}
+              className="flex items-center gap-2 text-left"
+            >
+              <span className="text-[16px] font-bold tracking-tight text-slate-900">
+                XMP
+              </span>
+              <span className="rounded bg-[#1668E3] px-1.5 py-0.5 text-[11px] font-semibold text-white">
+                批量创建
+              </span>
+            </button>
+
+            {user && (
+              <nav className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => setActiveView("workspace")}
+                  className={`rounded-md px-3 py-1.5 text-[13px] font-medium transition ${
+                    activeView === "workspace" || activeView === "preview"
+                      ? "bg-[#EFF6FF] text-[#1668E3]"
+                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                  }`}
+                >
+                  推广工作台
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveView("assets")}
+                  className={`rounded-md px-3 py-1.5 text-[13px] font-medium transition ${
+                    activeView === "assets"
+                      ? "bg-[#EFF6FF] text-[#1668E3]"
+                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                  }`}
+                >
+                  资产管理
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setActiveView("history")}
+                  className={`rounded-md px-3 py-1.5 text-[13px] font-medium transition ${
+                    activeView === "history"
+                      ? "bg-[#EFF6FF] text-[#1668E3]"
+                      : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"
+                  }`}
+                >
+                  历史任务
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEntryModalOpen(true)}
+                  className="rounded-md px-3 py-1.5 text-[13px] font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900"
+                >
+                  切换创建入口
+                </button>
+              </nav>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2.5">
+            {user ? (
+              <>
+                <span className="hidden rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 font-mono text-[11.5px] font-medium text-slate-700 tabular-nums sm:inline-flex">
+                  配额 {quota.used}/{quota.limit}
+                </span>
+                <span className="rounded-full bg-slate-900 px-2.5 py-1 text-[11.5px] font-medium text-white">
+                  {draft.basic.platforms.map((p) => p.toUpperCase()).join(" + ")}
+                </span>
+                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11.5px] font-medium text-slate-700">
+                  {user.username}
+                  {user.isGuest ? " (访客)" : ""}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleLogout}
+                  className="h-7 rounded-[5px] border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-600 transition hover:border-slate-400 hover:text-slate-900"
+                >
+                  退出
+                </button>
+              </>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setAuthModalOpen(true)}
+                className="h-8 rounded-md bg-[#1668E3] px-3.5 text-xs font-medium text-white hover:bg-[#0F56C4]"
+              >
+                登录工作区
+              </button>
+            )}
+          </div>
+        </div>
+      </header>
+
+      <main>
+        {loading ? (
+          <div className="mx-auto max-w-4xl px-6 py-16 text-center text-xs text-slate-500">
+            正在加载独立工作区与活跃草稿...
+          </div>
+        ) : user ? (
+          activeView === "preview" ? (
+            <PreviewDemoView
+              onBackToEditor={() => setActiveView("workspace")}
+              onSubmitSuccess={(taskId) => {
+                setLastCreatedTaskId(taskId);
+                setActiveView("history");
+                void loadWorkspace();
+              }}
+            />
+          ) : activeView === "history" ? (
+            <TaskHistoryView
+              initialSelectedTaskId={lastCreatedTaskId}
+              onBackToEditor={() => setActiveView("workspace")}
+            />
+          ) : activeView === "assets" ? (
+            <AssetLibraryView
+              onBackToEditor={() => setActiveView("workspace")}
+            />
+          ) : (
+            <WorkspaceEditor
+              onOpenEntryModal={() => setEntryModalOpen(true)}
+              onOpenSplitModal={() => setSplitModalOpen(true)}
+              onEnterPreview={() => setActiveView("preview")}
+              onOpenHistory={() => setActiveView("history")}
+            />
+          )
+        ) : null}
+      </main>
+
+      <AuthModal
+        open={authModalOpen}
+        onAuthenticated={() => {
+          void loadWorkspace();
+        }}
+      />
+
+      <OnboardingModal
+        open={Boolean(user && !user.onboardingCompleted)}
+        onCompleted={() => {
+          void loadWorkspace();
+        }}
+      />
+
+      <EntryModal
+        open={entryModalOpen}
+        hasActiveDraft={hasServerDraft}
+        existingCampaigns={existingCampaigns}
+        templates={templates}
+        quota={quota}
+        onClose={() => setEntryModalOpen(false)}
+        onResumeLastDraft={() => {
+          setEntryModalOpen(false);
+          setActiveView("workspace");
+        }}
+        onStartCreate={({ objective, campaignType }) => {
+          updateDraft((prev) => ({
+            ...prev,
+            entry: {
+              mode: "create",
+              targetCampaignId: null,
+              targetCampaignSnapshot: null,
+              campaignType,
+            },
+            basic: {
+              ...prev.basic,
+              objective,
+            },
+          }));
+          setEntryModalOpen(false);
+          setActiveView("workspace");
+        }}
+        onStartAppend={(campaign) => {
+          updateDraft((prev) => ({
+            ...prev,
+            entry: {
+              mode: "append",
+              targetCampaignId: campaign.id,
+              targetCampaignSnapshot: campaign,
+              campaignType: campaign.campaignType,
+            },
+            basic: {
+              ...prev.basic,
+              objective: campaign.objective,
+            },
+            splitRules: {
+              region: "ad_group",
+              targeting: "ad_group",
+              bidding: "ad_group",
+              creative:
+                prev.splitRules.creative === "ad" ? "ad" : "ad_group",
+            },
+          }));
+          setEntryModalOpen(false);
+          setActiveView("workspace");
+        }}
+        onApplyTemplate={(tpl) => {
+          applyTemplate(tpl);
+          setEntryModalOpen(false);
+          setActiveView("workspace");
+        }}
+        onCloneTask={async (taskId) => {
+          await cloneTaskToDraft(taskId);
+          setEntryModalOpen(false);
+          setActiveView("workspace");
+        }}
+      />
+
+      <SplitRulesModal
+        open={splitModalOpen}
+        mode={draft.entry.mode}
+        effectiveBudgetMode={effectiveBudgetMode}
+        splitRules={draft.splitRules}
+        onClose={() => setSplitModalOpen(false)}
+        onSave={(nextRules) => {
+          updateDraft((prev) => ({
+            ...prev,
+            splitRules: nextRules,
+          }));
+        }}
+      />
+    </div>
   );
 }

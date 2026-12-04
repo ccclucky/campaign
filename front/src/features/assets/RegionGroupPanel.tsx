@@ -103,7 +103,7 @@ export function RegionGroupPanel({ regions }: RegionGroupPanelProps) {
         <button
           type="submit"
           disabled={createMutation.isPending}
-          className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          className="rounded-md bg-[#1668E3] px-3 py-1.5 text-sm font-medium text-white hover:bg-[#0F56C4] disabled:opacity-50"
         >
           {createMutation.isPending ? "保存中..." : "新建地区组"}
         </button>

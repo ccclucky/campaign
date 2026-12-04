@@ -145,7 +145,7 @@ export function WorkspaceHeaderBar({
           type="button"
           disabled={isSaving}
           onClick={onSaveNow}
-          className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          className="rounded-md bg-[#1668E3] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#0F56C4] disabled:opacity-50"
         >
           立即保存
         </button>

@@ -103,7 +103,7 @@ export function AssetUploadCard({ assets }: AssetUploadCardProps) {
         <button
           type="submit"
           disabled={uploadMutation.isPending}
-          className="rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          className="rounded-md bg-[#1668E3] px-3 py-1.5 text-sm font-medium text-white hover:bg-[#0F56C4] disabled:opacity-50"
         >
           {uploadMutation.isPending ? "上传中..." : "上传素材"}
         </button>

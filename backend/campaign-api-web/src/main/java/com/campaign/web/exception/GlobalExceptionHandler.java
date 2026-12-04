@@ -5,6 +5,8 @@ import com.campaign.domain.exception.ErrorCode;
 import java.net.URI;
 import java.util.List;
 import java.util.UUID;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -16,6 +18,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
  */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private static final Logger LOG = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(DomainException.class)
     public ProblemDetail handleDomainException(DomainException ex) {
@@ -50,14 +54,16 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(Exception.class)
     public ProblemDetail handleUnexpectedException(Exception ex) {
+        String traceId = UUID.randomUUID().toString();
+        LOG.error("未捕获系统异常 traceId={}", traceId, ex);
         ProblemDetail detail = ProblemDetail.forStatusAndDetail(
                 HttpStatus.INTERNAL_SERVER_ERROR,
-                ErrorCode.INTERNAL_ERROR.defaultMessage()
+                ex.getMessage() != null ? ex.getMessage() : ErrorCode.INTERNAL_ERROR.defaultMessage()
         );
         detail.setType(URI.create("urn:campaign:error:internal_error"));
         detail.setTitle(ErrorCode.INTERNAL_ERROR.defaultMessage());
         detail.setProperty("code", ErrorCode.INTERNAL_ERROR.name());
-        detail.setProperty("traceId", UUID.randomUUID().toString());
+        detail.setProperty("traceId", traceId);
         return detail;
     }
 

@@ -166,10 +166,10 @@ export function ChannelBindingSection({
             return (
               <label
                 key={plat}
-                className={`flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-medium ${
+                className={`flex cursor-pointer items-center gap-2 rounded-md border px-3 py-1.5 text-xs font-medium transition ${
                   checked
-                    ? "border-slate-900 bg-slate-900 text-white"
-                    : "border-slate-300 bg-white text-slate-700"
+                    ? "border-[#1668E3] bg-[#EFF6FF] text-[#1668E3]"
+                    : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
                 }`}
               >
                 <input

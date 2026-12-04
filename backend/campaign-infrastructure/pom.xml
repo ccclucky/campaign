@@ -12,7 +12,7 @@
 
     <artifactId>campaign-infrastructure</artifactId>
     <name>Campaign Infrastructure</name>
-    <description>基础设施层：MyBatis-Plus、Alibaba Druid、PostgreSQL JDBC、Flyway 与媒体存储实现</description>
+    <description>基础设施层：MyBatis-Plus、Alibaba Druid、PostgreSQL JDBC、内嵌 PG、Flyway 与媒体存储实现</description>
 
     <dependencies>
         <dependency>
@@ -34,6 +34,10 @@
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>io.zonky.test</groupId>
+            <artifactId>embedded-postgres</artifactId>
         </dependency>
         <dependency>
             <groupId>org.flywaydb</groupId>

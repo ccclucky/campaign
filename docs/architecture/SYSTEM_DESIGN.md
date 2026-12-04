@@ -44,16 +44,16 @@ flowchart TB
     end
 
     subgraph Storage["数据与存储层"]
-        PGlite["本地默认: PGlite Socket (127.0.0.1:5432)"]
-        PG["生产/测试: PostgreSQL 16"]
+        EmbedPG["本地默认: 后端内嵌 PostgreSQL (自动启停 + Flyway 初始化)"]
+        PG["生产/测试: 标准 PostgreSQL 16"]
         Media["本地 .data/uploads/ 或对象存储"]
     end
 
     GenTS -->|"/api (开发期 Vite Proxy / 生产期同源网关)"| Web
     OAS -.->|"代码生成"| GenTS
     OAS -.->|"生成 API 接口"| Web
-    Infra --> PGlite
-    Infra -.->|"切换 Profile 零改动"| PG
+    Infra --> EmbedPG
+    Infra -.->|"切换 prod Profile 零改动"| PG
     Infra --> Media
 ```
 
@@ -65,17 +65,17 @@ flowchart TB
 | :--- | :--- | :--- |
 | `campaign-domain` | 标准广告领域模型、3 层笛卡尔积编译器、命名宏解析、300 广告组熔断、`ChannelAdapter`（TikTok / Meta） | **零框架依赖**：禁止引入任何 `spring-*`、MyBatis-Plus、Jackson 或 JDBC |
 | `campaign-application` | 按业务用例拆分的 Command/Query Service、事务边界、月度配额校验、出入站 Port 接口 | 不感知 HTTP Servlet、不依赖底层 Mapper 或 SQL 细节 |
-| `campaign-infrastructure` | MyBatis-Plus Mapper/PO、`PgJsonbTypeHandler` / `PgUuidTypeHandler`、Druid 数据源、Flyway SQL、媒体与会话实现 | 禁止反向承载业务编排规则；禁止省略 `user_id` 租户条件 |
-| `campaign-api-web` | 实现 OpenAPI 生成接口的 Controller、DTO <-> Domain 显式映射、RFC 9457 全局异常、Spring Security、ArchUnit 守护测试 | 禁止直接注入 `*Mapper`；禁止在 Controller 标注 `@Transactional` |
+| `campaign-infrastructure` | MyBatis-Plus Mapper/PO、`PgJsonbTypeHandler` / `PgUuidTypeHandler`、Druid 数据源、内嵌 PostgreSQL、Flyway SQL、媒体与会话实现 | 禁止反向承载业务编排规则；禁止省略 `user_id` 租户条件 |
+| `campaign-api-web` | REST Controller、DTO <-> Domain 显式映射、RFC 9457 全局异常、HttpOnly Cookie 鉴权、ArchUnit 守护测试 | 禁止直接注入 `*Mapper`；禁止在 Controller 标注 `@Transactional` |
 
-### 3.1 数据访问层与 PGlite / PostgreSQL 双形态兼容
+### 3.1 数据访问层与双服务零配置启动
 
 - **MyBatis-Plus 工程化封装**：
-  - 所有 PostgreSQL `JSONB` 列通过强类型 Java Record + `PgJsonbTypeHandler` 映射，禁止使用 `Map<String, Object>` 透传业务载荷。
-  - 启用 `OptimisticLockerInnerInterceptor` 接管 `ad_drafts.version` 乐观锁；数据库结构变更完全由 **Flyway** 版本化 SQL 管理（`V1__init_schema.sql` 完整迁移 16 张表）。
-- **Druid + PGlite 本地零配置方案**：
-  - 本地开发通过官方 `@electric-sql/pglite-socket` 将 `.data/pglite/local` 暴露为标准 PostgreSQL TCP 端口，Java 侧照常使用 PostgreSQL JDBC + `druid-spring-boot-3-starter` 连接，延续**零 Docker 一键启动**体验。
-  - 通过 Spring Profile 隔离连接池策略：`local` 环境针对 PGlite 单连接特性将 Druid 收紧为单连接安全模式（`initial-size: 1`, `max-active: 1`）；`prod` 环境无缝切换至标准 PostgreSQL 与高并发连接池参数，业务代码零改动。
+  - 所有 PostgreSQL `JSONB` 列通过强类型 Java Record + 自定义 `TypeHandler` 映射，禁止使用 `Map<String, Object>` 透传业务载荷。
+  - 启用 `OptimisticLockerInnerInterceptor` 接管 `ad_drafts.version` 乐观锁；数据库结构变更完全由 **Flyway** 版本化 SQL 管理（`V1__init_schema.sql` 建表 + `V2__seed_master_data.sql` 初始化演示主数据）。
+- **后端自包含内嵌 PostgreSQL + 生产无缝切换**：
+  - 本地开发（默认 `local` Profile）由 `LocalEmbeddedPostgresConfig` 在 JVM 启动时自动拉起内嵌的真实 PostgreSQL 实例（持久化至 `.data/pg-local`），并挂载 Alibaba `DruidDataSource` 与 Flyway 自动建表初始化——整个系统只需启动 **前端 + 后端** 两个服务，无需额外安装数据库或启动第三进程。
+  - 生产环境切至 `prod` Profile 即可无缝直连外部标准 PostgreSQL 16，业务代码零改动。
 
 ### 3.2 多租户隔离与统一错误协议
 

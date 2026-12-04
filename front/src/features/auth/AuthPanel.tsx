@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ArrowRight, Lock, Sparkles } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { ApiProblemError, apiRequest } from "@/api/client";
 import type {
@@ -56,74 +57,109 @@ export function AuthPanel() {
   const busy = loginMutation.isPending || guestMutation.isPending;
 
   return (
-    <section className="mx-auto max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
-      <div className="space-y-1">
-        <h2 className="text-lg font-semibold text-slate-900">
-          登录用户工作台
+    <section className="mx-auto max-w-[420px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-lg">
+      <div className="border-b border-slate-100 bg-slate-50/70 px-6 py-4">
+        <div className="flex items-center gap-2">
+          <span className="inline-flex h-6 w-6 items-center justify-center rounded-md bg-[#1668E3] text-[11px] font-bold tracking-tight text-white">
+            X
+          </span>
+          <span className="text-[11px] font-semibold tracking-wider text-slate-400">
+            XMP · BULK AD CREATOR
+          </span>
+        </div>
+        <h2 className="mt-2.5 text-[16px] font-semibold tracking-tight text-slate-900">
+          登录或自动创建独立工作区
         </h2>
-        <p className="text-xs text-slate-500">
-          输入用户名和密码即可登录；若用户名不存在将自动开户并隔离专属沙箱。
+        <p className="mt-1 text-xs leading-relaxed text-slate-500">
+          用户名已存在将校验密码；首次输入则自动初始化隔离空间。
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-5 space-y-4">
-        <label className="block space-y-1 text-sm">
-          <span className="font-medium text-slate-700">用户名</span>
-          <input
-            type="text"
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder="2–32 个字符，如 optimizer_alice"
-            required
-            minLength={2}
-            maxLength={32}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-          />
-        </label>
-
-        <label className="block space-y-1 text-sm">
-          <span className="font-medium text-slate-700">密码</span>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="至少 6 位字符"
-            required
-            minLength={6}
-            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
-          />
-        </label>
-
-        {errorMessage && (
-          <div
-            role="alert"
-            className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
-          >
-            {errorMessage}
+      <div className="p-6">
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label
+              htmlFor="auth-username"
+              className="mb-1.5 block text-xs font-medium text-slate-700"
+            >
+              用户名 <span className="text-slate-400">（2–32 字符）</span>
+            </label>
+            <input
+              id="auth-username"
+              type="text"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              placeholder="例如：media_buyer_01"
+              required
+              minLength={2}
+              maxLength={32}
+              className="h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-[13px] text-slate-900 outline-none transition focus:border-[#1668E3] focus:ring-2 focus:ring-[#1668E3]/15"
+            />
           </div>
-        )}
 
-        <div className="flex flex-col gap-2 pt-1">
+          <div>
+            <label
+              htmlFor="auth-password"
+              className="mb-1.5 block text-xs font-medium text-slate-700"
+            >
+              密码 <span className="text-slate-400">（至少 6 位）</span>
+            </label>
+            <div className="relative">
+              <input
+                id="auth-password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="请输入密码"
+                required
+                minLength={6}
+                className="h-9 w-full rounded-md border border-slate-300 bg-white pr-9 pl-3 text-[13px] text-slate-900 outline-none transition focus:border-[#1668E3] focus:ring-2 focus:ring-[#1668E3]/15"
+              />
+              <Lock className="pointer-events-none absolute top-2.5 right-3 h-4 w-4 text-slate-300" />
+            </div>
+          </div>
+
+          {errorMessage && (
+            <div
+              role="alert"
+              className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700"
+            >
+              {errorMessage}
+            </div>
+          )}
+
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md bg-[#1668E3] px-4 text-[13px] font-medium text-white transition hover:bg-[#0F56C4] disabled:opacity-60"
           >
-            {loginMutation.isPending ? "正在登录..." : "登录 / 自动开户"}
+            <span>
+              {loginMutation.isPending ? "正在验证..." : "登录 / 自动开户"}
+            </span>
+            <ArrowRight className="h-3.5 w-3.5" />
           </button>
+        </form>
 
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => guestMutation.mutate()}
-            className="w-full rounded-lg border border-slate-300 bg-slate-50 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-50"
-          >
-            {guestMutation.isPending
-              ? "正在初始化演示工作区..."
-              : "一键体验（随机访客 + 2×2×1×2 演示包）"}
-          </button>
+        <div className="my-4 flex items-center gap-3">
+          <div className="h-px flex-1 bg-slate-200" />
+          <span className="text-[11px] text-slate-400">快速体验通道</span>
+          <div className="h-px flex-1 bg-slate-200" />
         </div>
-      </form>
+
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => guestMutation.mutate()}
+          className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-md border border-slate-300 bg-slate-50 px-4 text-[12.5px] font-medium text-slate-700 transition hover:border-slate-400 hover:bg-slate-100 disabled:opacity-60"
+        >
+          <Sparkles className="h-3.5 w-3.5 text-[#1668E3]" />
+          <span>
+            {guestMutation.isPending
+              ? "正在初始化访客工作区..."
+              : "一键体验（随机访客 + 2×2×1×2 演示数据）"}
+          </span>
+        </button>
+      </div>
     </section>
   );
 }

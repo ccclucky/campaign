@@ -15,7 +15,6 @@ spring:
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
-  type-handlers-package: com.campaign.infrastructure.typehandler
   global-config:
     banner: false
     db-config:

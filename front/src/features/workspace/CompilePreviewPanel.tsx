@@ -279,7 +279,7 @@ export function CompilePreviewPanel({
               preview.adGroups.length === 0
             }
             onClick={() => submitMutation.mutate()}
-            className="w-full rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+            className="w-full rounded-md bg-[#1668E3] px-4 py-2 text-xs font-medium text-white hover:bg-[#0F56C4] disabled:opacity-50"
           >
             {submitMutation.isPending
               ? "正在幂等提交并原子落库..."
