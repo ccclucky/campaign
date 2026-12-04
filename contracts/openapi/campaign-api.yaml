@@ -1,0 +1,983 @@
+openapi: 3.1.0
+info:
+  title: 跨平台广告批量创建工作台 API (Bulk Ad Creator)
+  version: 1.0.0
+  description: >
+    front/ 与 backend/ 前后端唯一接口契约真相源。
+    覆盖系统健康检查、自动开户鉴权、工作区初始化、活跃草稿单飞乐观锁、
+    服务端权威编译预演、个人资产库（地区组/定向包/创意组/标题包/广告模板/媒体素材）
+    以及幂等批量提交与历史任务回看复制共 28 个 REST 端点。
+
+servers:
+  - url: /api
+    description: 同源反向代理（开发期 Vite Proxy / 生产期网关）
+
+tags:
+  - name: Health
+    description: 系统探活与数据库模式检查
+  - name: Auth
+    description: 登录用户自动开户、一键体验与会话管理
+  - name: Workspace
+    description: 工作区主数据初始化与新手引导
+  - name: Drafts
+    description: 活跃草稿单飞乐观锁与服务端权威编译预演
+  - name: Packages
+    description: 常用包（地区组/定向包/创意组）与标题包
+  - name: Templates
+    description: 广告模板管理
+  - name: Media
+    description: 预置与自传媒体素材管理
+  - name: Tasks
+    description: 幂等批量提交、历史任务回看与一键复制
+
+paths:
+  /health:
+    get:
+      tags: [Health]
+      operationId: getSystemHealth
+      summary: 系统健康检查与数据库连接探活
+      responses:
+        "200":
+          description: 服务与数据库连接健康
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HealthResponse"
+
+  /auth/login:
+    post:
+      tags: [Auth]
+      operationId: loginOrRegister
+      summary: 存在即校验密码、不存在即自动开户
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: 登录或开户成功并签发 HttpOnly Cookie
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUserResponse"
+        "401":
+          $ref: "#/components/responses/ProblemResponse"
+
+  /auth/guest:
+    post:
+      tags: [Auth]
+      operationId: createGuestSession
+      summary: 一键体验随机访客工作区并导入演示数据
+      responses:
+        "201":
+          description: 访客创建成功并签发 HttpOnly Cookie
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUserResponse"
+
+  /auth/me:
+    get:
+      tags: [Auth]
+      operationId: getCurrentUser
+      summary: 获取当前登录用户会话信息
+      responses:
+        "200":
+          description: 当前登录用户信息
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUserResponse"
+        "401":
+          $ref: "#/components/responses/ProblemResponse"
+
+  /auth/logout:
+    post:
+      tags: [Auth]
+      operationId: logout
+      summary: 退出当前会话并清除 Cookie
+      responses:
+        "204":
+          description: 已退出登录
+
+  /onboarding:
+    post:
+      tags: [Workspace]
+      operationId: completeOnboarding
+      summary: 标记当前登录用户已完成新手引导
+      responses:
+        "200":
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OkResponse"
+
+  /workspace/init:
+    get:
+      tags: [Workspace]
+      operationId: initWorkspace
+      summary: 聚合加载主数据、个人资产库、活跃草稿与月度配额占用
+      responses:
+        "200":
+          description: 工作区初始化全量数据
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WorkspaceInitResponse"
+
+  /drafts/active:
+    get:
+      tags: [Drafts]
+      operationId: getActiveDraft
+      summary: 获取当前登录用户的活跃草稿与版本号
+      responses:
+        "200":
+          description: 当前活跃草稿
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActiveDraftResponse"
+    put:
+      tags: [Drafts]
+      operationId: saveActiveDraft
+      summary: 单飞乐观锁保存活跃草稿
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SaveDraftRequest"
+      responses:
+        "200":
+          description: 保存成功并返回新版本号
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActiveDraftResponse"
+        "409":
+          $ref: "#/components/responses/ProblemResponse"
+
+  /drafts/reset:
+    post:
+      tags: [Drafts]
+      operationId: resetActiveDraft
+      summary: 重置当前活跃草稿为默认配置
+      responses:
+        "200":
+          description: 重置后的活跃草稿
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActiveDraftResponse"
+
+  /drafts/active/compile-preview:
+    post:
+      tags: [Drafts]
+      operationId: compileDraftPreview
+      summary: 服务端权威编译预演与分渠道兼容性预检
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CompilePreviewRequest"
+      responses:
+        "200":
+          description: 成品广告组卡片树、宏解析结果、熔断状态与分渠道校验明细
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompilePreviewResponse"
+
+  /packages/regions:
+    get:
+      tags: [Packages]
+      operationId: listRegionGroups
+      summary: 查询当前登录用户的地区组常用包列表
+      responses:
+        "200":
+          description: 地区组列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/RegionGroupDto"
+    post:
+      tags: [Packages]
+      operationId: createRegionGroup
+      summary: 新建地区组常用包
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegionGroupUpsertRequest"
+      responses:
+        "201":
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegionGroupDto"
+
+  /packages/regions/{id}:
+    put:
+      tags: [Packages]
+      operationId: updateRegionGroup
+      summary: 更新地区组常用包
+      parameters:
+        - $ref: "#/components/parameters/UuidId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegionGroupUpsertRequest"
+      responses:
+        "200":
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegionGroupDto"
+    delete:
+      tags: [Packages]
+      operationId: deleteRegionGroup
+      summary: 删除地区组常用包
+      parameters:
+        - $ref: "#/components/parameters/UuidId"
+      responses:
+        "204":
+          description: 删除成功
+
+  /packages/targetings:
+    get:
+      tags: [Packages]
+      operationId: listTargetingPackages
+      summary: 查询定向包列表
+      responses:
+        "200":
+          description: 定向包列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GenericPackageDto"
+    post:
+      tags: [Packages]
+      operationId: createTargetingPackage
+      summary: 新建定向包
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenericPackageDto"
+      responses:
+        "201":
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericPackageDto"
+
+  /packages/targetings/{id}:
+    put:
+      tags: [Packages]
+      operationId: updateTargetingPackage
+      summary: 更新定向包
+      parameters:
+        - $ref: "#/components/parameters/UuidId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenericPackageDto"
+      responses:
+        "200":
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericPackageDto"
+    delete:
+      tags: [Packages]
+      operationId: deleteTargetingPackage
+      summary: 删除定向包
+      parameters:
+        - $ref: "#/components/parameters/UuidId"
+      responses:
+        "204":
+          description: 删除成功
+
+  /packages/creatives:
+    get:
+      tags: [Packages]
+      operationId: listCreativeGroups
+      summary: 查询创意组列表
+      responses:
+        "200":
+          description: 创意组列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GenericPackageDto"
+    post:
+      tags: [Packages]
+      operationId: createCreativeGroup
+      summary: 新建创意组
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenericPackageDto"
+      responses:
+        "201":
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericPackageDto"
+
+  /packages/creatives/{id}:
+    put:
+      tags: [Packages]
+      operationId: updateCreativeGroup
+      summary: 更新创意组
+      parameters:
+        - $ref: "#/components/parameters/UuidId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GenericPackageDto"
+      responses:
+        "200":
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GenericPackageDto"
+    delete:
+      tags: [Packages]
+      operationId: deleteCreativeGroup
+      summary: 删除创意组
+      parameters:
+        - $ref: "#/components/parameters/UuidId"
+      responses:
+        "204":
+          description: 删除成功
+
+  /packages/titles:
+    get:
+      tags: [Packages]
+      operationId: listTitlePackages
+      summary: 查询标题包列表
+      responses:
+        "200":
+          description: 标题包列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TitlePackageDto"
+    post:
+      tags: [Packages]
+      operationId: createTitlePackage
+      summary: 新建标题包
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TitlePackageUpsertRequest"
+      responses:
+        "201":
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TitlePackageDto"
+
+  /packages/titles/{id}:
+    put:
+      tags: [Packages]
+      operationId: updateTitlePackage
+      summary: 更新标题包
+      parameters:
+        - $ref: "#/components/parameters/UuidId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TitlePackageUpsertRequest"
+      responses:
+        "200":
+          description: 更新成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TitlePackageDto"
+    delete:
+      tags: [Packages]
+      operationId: deleteTitlePackage
+      summary: 删除标题包
+      parameters:
+        - $ref: "#/components/parameters/UuidId"
+      responses:
+        "204":
+          description: 删除成功
+
+  /templates:
+    get:
+      tags: [Templates]
+      operationId: listTemplates
+      summary: 查询当前登录用户的广告模板列表
+      responses:
+        "200":
+          description: 广告模板列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/TemplateDto"
+    post:
+      tags: [Templates]
+      operationId: createTemplate
+      summary: 将当前工作台配置保存为广告模板
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TemplateUpsertRequest"
+      responses:
+        "201":
+          description: 创建成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TemplateDto"
+
+  /templates/{id}:
+    delete:
+      tags: [Templates]
+      operationId: deleteTemplate
+      summary: 删除广告模板
+      parameters:
+        - $ref: "#/components/parameters/UuidId"
+      responses:
+        "204":
+          description: 删除成功
+
+  /media:
+    get:
+      tags: [Media]
+      operationId: listMediaAssets
+      summary: 查询预置素材与当前登录用户的自传素材
+      responses:
+        "200":
+          description: 素材列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/MediaAssetDto"
+
+  /media/upload:
+    post:
+      tags: [Media]
+      operationId: uploadMediaAsset
+      summary: 上传本地图片或视频素材
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+      responses:
+        "201":
+          description: 上传成功
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MediaAssetDto"
+
+  /media/{id}:
+    delete:
+      tags: [Media]
+      operationId: deleteMediaAsset
+      summary: 删除当前登录用户自传素材
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "204":
+          description: 删除成功
+
+  /media/file/{id}:
+    get:
+      tags: [Media]
+      operationId: getMediaFile
+      summary: 读取自传媒体二进制文件流
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: 文件内容流
+          content:
+            application/octet-stream:
+              schema:
+                type: string
+                format: binary
+
+  /tasks:
+    get:
+      tags: [Tasks]
+      operationId: listAdTasks
+      summary: 查询当前登录用户的历史批量创建任务列表
+      responses:
+        "200":
+          description: 历史任务列表
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AdTaskSummaryDto"
+
+  /tasks/submit:
+    post:
+      tags: [Tasks]
+      operationId: submitAdTask
+      summary: 幂等批量提交、配额硬拦截与单事务原子落库
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SubmitTaskRequest"
+      responses:
+        "201":
+          description: 首次提交成功并原子落库
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdTaskSummaryDto"
+        "200":
+          description: 幂等重放返回已有任务快照
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdTaskSummaryDto"
+        "422":
+          $ref: "#/components/responses/ProblemResponse"
+
+  /tasks/{id}:
+    get:
+      tags: [Tasks]
+      operationId: getAdTaskDetail
+      summary: 按任务主键回看完整三层广告结构与渠道分发记录
+      parameters:
+        - $ref: "#/components/parameters/UuidId"
+      responses:
+        "200":
+          description: 任务详情
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdTaskDetailDto"
+
+  /tasks/{id}/clone:
+    post:
+      tags: [Tasks]
+      operationId: cloneAdTaskToDraft
+      summary: 一键复制历史任务配置到当前活跃草稿
+      parameters:
+        - $ref: "#/components/parameters/UuidId"
+      responses:
+        "200":
+          description: 复制后的活跃草稿
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActiveDraftResponse"
+
+components:
+  parameters:
+    UuidId:
+      name: id
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+
+  responses:
+    ProblemResponse:
+      description: RFC 9457 标准业务错误响应
+      content:
+        application/problem+json:
+          schema:
+            $ref: "#/components/schemas/ProblemDetail"
+
+  schemas:
+    ProblemDetail:
+      type: object
+      required: [status, title, code]
+      properties:
+        type:
+          type: string
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        code:
+          type: string
+        traceId:
+          type: string
+        fieldErrors:
+          type: array
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+
+    OkResponse:
+      type: object
+      required: [ok]
+      properties:
+        ok:
+          type: boolean
+
+    HealthResponse:
+      type: object
+      required: [status, service, database, databaseMode, timestamp]
+      properties:
+        status:
+          type: string
+          enum: [UP, DOWN]
+        service:
+          type: string
+        database:
+          type: string
+          enum: [UP, DOWN]
+        databaseMode:
+          type: string
+          description: 当前连接模式（pglite-local 或 postgresql）
+        timestamp:
+          type: string
+          format: date-time
+
+    LoginRequest:
+      type: object
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          minLength: 2
+          maxLength: 64
+        password:
+          type: string
+          minLength: 4
+          maxLength: 128
+
+    AuthUserResponse:
+      type: object
+      required: [id, username, monthlyQuota, onboardingCompleted, isGuest]
+      properties:
+        id:
+          type: string
+          format: uuid
+        username:
+          type: string
+        monthlyQuota:
+          type: integer
+        onboardingCompleted:
+          type: boolean
+        isGuest:
+          type: boolean
+
+    WorkspaceInitResponse:
+      type: object
+      required: [user, usedMonthlyQuota]
+      properties:
+        user:
+          $ref: "#/components/schemas/AuthUserResponse"
+        usedMonthlyQuota:
+          type: integer
+
+    ActiveDraftResponse:
+      type: object
+      required: [id, name, version, payload, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        version:
+          type: integer
+        payload:
+          type: object
+          additionalProperties: true
+        updatedAt:
+          type: string
+          format: date-time
+
+    SaveDraftRequest:
+      type: object
+      required: [version, payload]
+      properties:
+        name:
+          type: string
+        version:
+          type: integer
+        payload:
+          type: object
+          additionalProperties: true
+
+    CompilePreviewRequest:
+      type: object
+      required: [payload]
+      properties:
+        payload:
+          type: object
+          additionalProperties: true
+        excludedGroupKeys:
+          type: array
+          items:
+            type: string
+
+    CompilePreviewResponse:
+      type: object
+      required: [campaignsCount, adGroupsCount, adsCount, circuitBroken, warnings, errors]
+      properties:
+        campaignsCount:
+          type: integer
+        adGroupsCount:
+          type: integer
+        adsCount:
+          type: integer
+        circuitBroken:
+          type: boolean
+        warnings:
+          type: array
+          items:
+            type: string
+        errors:
+          type: array
+          items:
+            type: string
+
+    RegionGroupDto:
+      type: object
+      required: [id, name, countries, languages, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        countries:
+          type: array
+          items:
+            type: string
+        languages:
+          type: array
+          items:
+            type: string
+        updatedAt:
+          type: string
+          format: date-time
+
+    RegionGroupUpsertRequest:
+      type: object
+      required: [name, countries, languages]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        countries:
+          type: array
+          minItems: 1
+          items:
+            type: string
+        languages:
+          type: array
+          items:
+            type: string
+
+    GenericPackageDto:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+
+    TitlePackageDto:
+      type: object
+      required: [id, name, titles]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        titles:
+          type: array
+          items:
+            type: string
+
+    TitlePackageUpsertRequest:
+      type: object
+      required: [name, titles]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        titles:
+          type: array
+          minItems: 1
+          maxItems: 5
+          items:
+            type: string
+
+    TemplateDto:
+      type: object
+      required: [id, name, updatedAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+
+    TemplateUpsertRequest:
+      type: object
+      required: [name, payload]
+      properties:
+        name:
+          type: string
+          minLength: 1
+          maxLength: 80
+        payload:
+          type: object
+          additionalProperties: true
+
+    MediaAssetDto:
+      type: object
+      required: [id, name, type, fileUrl, coverUrl, aspectRatio]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        type:
+          type: string
+          enum: [video, image, carousel]
+        fileUrl:
+          type: string
+        coverUrl:
+          type: string
+        aspectRatio:
+          type: string
+        durationSec:
+          type: integer
+          nullable: true
+
+    SubmitTaskRequest:
+      type: object
+      required: [clientRequestId]
+      properties:
+        clientRequestId:
+          type: string
+          minLength: 8
+        excludedGroupKeys:
+          type: array
+          items:
+            type: string
+
+    AdTaskSummaryDto:
+      type: object
+      required:
+        - id
+        - clientRequestId
+        - mode
+        - campaignsCount
+        - adGroupsCount
+        - adsCount
+        - totalDeploymentsAdsCount
+        - status
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+        clientRequestId:
+          type: string
+        mode:
+          type: string
+        campaignsCount:
+          type: integer
+        adGroupsCount:
+          type: integer
+        adsCount:
+          type: integer
+        totalDeploymentsAdsCount:
+          type: integer
+        status:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+
+    AdTaskDetailDto:
+      allOf:
+        - $ref: "#/components/schemas/AdTaskSummaryDto"
+        - type: object
+          properties:
+            platforms:
+              type: array
+              items:
+                type: string

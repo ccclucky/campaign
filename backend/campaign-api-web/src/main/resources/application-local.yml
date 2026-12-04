@@ -1,0 +1,27 @@
+# 本地零配置模式：连接 @electric-sql/pglite-socket (127.0.0.1:5432)
+# 注意：PGlite 原生为单连接 WASM PostgreSQL，此处将 Druid 连接池收紧为单连接安全配置。
+
+campaign:
+  database:
+    mode: pglite-local
+  media:
+    local-dir: ../.data/uploads
+
+spring:
+  datasource:
+    type: com.alibaba.druid.pool.DruidDataSource
+    driver-class-name: org.postgresql.Driver
+    url: ${DATABASE_URL:jdbc:postgresql://127.0.0.1:5432/postgres}
+    username: ${DATABASE_USERNAME:postgres}
+    password: ${DATABASE_PASSWORD:postgres}
+    druid:
+      initial-size: 1
+      min-idle: 1
+      max-active: 1
+      max-wait: 10000
+      validation-query: SELECT 1
+      test-while-idle: false
+      test-on-borrow: false
+      test-on-return: false
+      stat-view-servlet:
+        enabled: false

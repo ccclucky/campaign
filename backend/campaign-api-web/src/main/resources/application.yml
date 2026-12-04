@@ -1,0 +1,22 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: campaign-api
+  profiles:
+    default: local
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    validate-on-migrate: true
+    baseline-on-migrate: true
+
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true
+  type-handlers-package: com.campaign.infrastructure.typehandler
+  global-config:
+    banner: false
+    db-config:
+      id-type: assign_uuid

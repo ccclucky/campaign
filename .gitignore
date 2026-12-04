@@ -8,11 +8,15 @@ node_modules/
 !.yarn/releases
 !.yarn/versions
 
-# Next.js & Build
+# Next.js, Vite & Java Build
 .next/
 out/
 build/
 dist/
+target/
+front/dist/
+front/node_modules/
+.worktrees/
 next-env.d.ts
 *.tsbuildinfo
 

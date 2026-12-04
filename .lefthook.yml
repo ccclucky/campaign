@@ -1,0 +1,31 @@
+# Lefthook Git 门禁配置：严禁向 main 分支提交、合并或推送
+
+pre-commit:
+  commands:
+    block-main-commit:
+      run: |
+        branch=$(git rev-parse --abbrev-ref HEAD)
+        if [ "$branch" = "main" ]; then
+          echo "禁止在 main 分支直接提交！请切换至 refactor/java-react-monorepo 或其子分支。"
+          exit 1
+        fi
+
+pre-merge-commit:
+  commands:
+    block-main-merge:
+      run: |
+        branch=$(git rev-parse --abbrev-ref HEAD)
+        if [ "$branch" = "main" ]; then
+          echo "禁止将重构分支合并至 main 主分支！"
+          exit 1
+        fi
+
+pre-push:
+  commands:
+    block-main-push:
+      run: |
+        branch=$(git rev-parse --abbrev-ref HEAD)
+        if [ "$branch" = "main" ]; then
+          echo "禁止向 main 主分支推送！"
+          exit 1
+        fi

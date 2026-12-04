@@ -1,0 +1,26 @@
+# 生产环境模式：无缝切换至标准 PostgreSQL 16 与并发 Druid 连接池，业务代码零改动
+
+campaign:
+  database:
+    mode: postgresql
+  media:
+    local-dir: ${MEDIA_LOCAL_DIR:/var/lib/campaign/uploads}
+
+spring:
+  datasource:
+    type: com.alibaba.druid.pool.DruidDataSource
+    driver-class-name: org.postgresql.Driver
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+    druid:
+      initial-size: 5
+      min-idle: 5
+      max-active: 20
+      max-wait: 5000
+      validation-query: SELECT 1
+      test-while-idle: true
+      test-on-borrow: false
+      test-on-return: false
+      stat-view-servlet:
+        enabled: false

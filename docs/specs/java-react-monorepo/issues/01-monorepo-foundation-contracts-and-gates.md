@@ -4,7 +4,7 @@
 
 **阻塞依赖（Blocked by）：** 无（可立即开始）
 
-**状态（Status）：** ready-for-agent
+**状态（Status）：** resolved
 
 ## 验收标准
 
