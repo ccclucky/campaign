@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { BrowserRouter, Route, Routes } from "react-router-dom";
 import { apiRequest } from "@/api/client";
 import type {
@@ -8,9 +9,13 @@ import type {
 import { AssetLibraryPage } from "@/features/assets/AssetLibraryPage";
 import { AuthPanel } from "@/features/auth/AuthPanel";
 import { HealthBanner } from "@/features/health/HealthBanner";
+import { WorkspacePage } from "@/features/workspace/WorkspacePage";
+
+type AppTab = "workspace" | "assets";
 
 function WorkspaceShell() {
   const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState<AppTab>("workspace");
 
   const authQuery = useQuery({
     queryKey: ["auth", "me"],
@@ -36,7 +41,7 @@ function WorkspaceShell() {
   const currentUser = authQuery.data?.user;
 
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-6 py-8">
+    <main className="mx-auto max-w-6xl space-y-5 px-6 py-8">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="space-y-1">
           <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
@@ -48,25 +53,52 @@ function WorkspaceShell() {
         </div>
 
         {currentUser && (
-          <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
-            <span className="font-medium text-slate-900">
-              登录用户：{currentUser.username}
-              {currentUser.isGuest ? "（访客）" : ""}
-            </span>
-            {workspaceQuery.data && (
-              <span className="text-slate-500">
-                月度配额：{workspaceQuery.data.quota.used}/
-                {workspaceQuery.data.quota.limit}
+          <div className="flex flex-wrap items-center gap-3">
+            <nav className="flex gap-1.5 rounded-lg border border-slate-200 bg-white p-1 text-xs">
+              <button
+                type="button"
+                onClick={() => setActiveTab("workspace")}
+                className={`rounded-md px-3 py-1 font-medium ${
+                  activeTab === "workspace"
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                批量创建工作台
+              </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("assets")}
+                className={`rounded-md px-3 py-1 font-medium ${
+                  activeTab === "assets"
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                个人资产库
+              </button>
+            </nav>
+
+            <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
+              <span className="font-medium text-slate-900">
+                登录用户：{currentUser.username}
+                {currentUser.isGuest ? "（访客）" : ""}
               </span>
-            )}
-            <button
-              type="button"
-              disabled={logoutMutation.isPending}
-              onClick={() => logoutMutation.mutate()}
-              className="rounded border border-slate-300 px-2 py-1 text-slate-700 hover:bg-slate-100"
-            >
-              退出登录
-            </button>
+              {workspaceQuery.data && (
+                <span className="text-slate-500">
+                  月度配额：{workspaceQuery.data.quota.used}/
+                  {workspaceQuery.data.quota.limit}
+                </span>
+              )}
+              <button
+                type="button"
+                disabled={logoutMutation.isPending}
+                onClick={() => logoutMutation.mutate()}
+                className="rounded border border-slate-300 px-2 py-1 text-slate-700 hover:bg-slate-100"
+              >
+                退出登录
+              </button>
+            </div>
           </div>
         )}
       </header>
@@ -83,6 +115,8 @@ function WorkspaceShell() {
         <div className="rounded-xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
           正在初始化工作区主数据与个人资产库...
         </div>
+      ) : activeTab === "workspace" ? (
+        <WorkspacePage workspace={workspaceQuery.data} />
       ) : (
         <AssetLibraryPage workspace={workspaceQuery.data} />
       )}

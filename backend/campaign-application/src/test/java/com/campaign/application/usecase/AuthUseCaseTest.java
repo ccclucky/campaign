@@ -340,6 +340,13 @@ class AuthUseCaseTest {
         }
 
         @Override
+        public Optional<AdDraft> updateActiveDraftWithOptimisticLock(
+                UUID id, UserId ownerId, int expectedVersion, String name, String payloadJson
+        ) {
+            return Optional.empty();
+        }
+
+        @Override
         public AdDraft insertTemplate(UserId ownerId, String name, String payloadJson) {
             throw new UnsupportedOperationException();
         }

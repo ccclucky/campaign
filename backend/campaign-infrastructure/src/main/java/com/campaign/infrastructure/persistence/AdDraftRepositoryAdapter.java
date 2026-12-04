@@ -1,6 +1,7 @@
 package com.campaign.infrastructure.persistence;
 
 import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
+import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.campaign.application.port.AdDraftRepositoryPort;
 import com.campaign.domain.model.AdDraft;
 import com.campaign.domain.model.UserId;
@@ -47,6 +48,30 @@ public class AdDraftRepositoryAdapter implements AdDraftRepositoryPort {
     @Override
     public AdDraft insertActiveDraft(UserId ownerId, String name, String payloadJson) {
         return insertRow(ownerId, name, true, false, payloadJson);
+    }
+
+    @Override
+    public Optional<AdDraft> updateActiveDraftWithOptimisticLock(
+            UUID id,
+            UserId ownerId,
+            int expectedVersion,
+            String name,
+            String payloadJson
+    ) {
+        Instant now = Instant.now();
+        int updated = mapper.update(null, new LambdaUpdateWrapper<AdDraftPo>()
+                .eq(AdDraftPo::getId, id)
+                .eq(AdDraftPo::getUserId, ownerId.value())
+                .eq(AdDraftPo::getIsActive, true)
+                .eq(AdDraftPo::getVersion, expectedVersion)
+                .set(AdDraftPo::getName, name)
+                .set(AdDraftPo::getPayload, payloadJson)
+                .set(AdDraftPo::getVersion, expectedVersion + 1)
+                .set(AdDraftPo::getUpdatedAt, now));
+        if (updated == 0) {
+            return Optional.empty();
+        }
+        return findActiveByOwner(ownerId);
     }
 
     @Override

@@ -17,6 +17,14 @@ public interface AdDraftRepositoryPort {
 
     AdDraft insertActiveDraft(UserId ownerId, String name, String payloadJson);
 
+    Optional<AdDraft> updateActiveDraftWithOptimisticLock(
+            UUID id,
+            UserId ownerId,
+            int expectedVersion,
+            String name,
+            String payloadJson
+    );
+
     AdDraft insertTemplate(UserId ownerId, String name, String payloadJson);
 
     boolean deleteTemplateByIdAndOwner(UUID templateId, UserId ownerId);
