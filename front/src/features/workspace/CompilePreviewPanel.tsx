@@ -1,18 +1,36 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { apiRequest } from "@/api/client";
+import { ApiProblemError, apiRequest } from "@/api/client";
 import type {
+  AdTaskSummaryDto,
   CompilePreviewResponse,
+  QuotaSnapshot,
   SplitRules,
   WorkspaceDraftPayload,
 } from "@/api/generated/schema";
 import { useWorkspaceStore } from "./useDraftAutosave";
 
-export function CompilePreviewPanel() {
-  const { payload, excludedGroupKeys, toggleExcludedGroupKey, updatePayload } =
-    useWorkspaceStore();
+interface CompilePreviewPanelProps {
+  quota: QuotaSnapshot;
+  onSubmitted?: () => void;
+}
+
+export function CompilePreviewPanel({
+  quota,
+  onSubmitted,
+}: CompilePreviewPanelProps) {
+  const queryClient = useQueryClient();
+  const {
+    payload,
+    excludedGroupKeys,
+    toggleExcludedGroupKey,
+    clearExcludedGroupKeys,
+    updatePayload,
+  } = useWorkspaceStore();
   const [debouncedPayload, setDebouncedPayload] =
     useState<WorkspaceDraftPayload | null>(payload);
+  const [submitMessage, setSubmitMessage] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -35,12 +53,45 @@ export function CompilePreviewPanel() {
     retry: false,
   });
 
+  const submitMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<AdTaskSummaryDto>("/tasks/submit", {
+        method: "POST",
+        body: JSON.stringify({
+          clientRequestId: crypto.randomUUID(),
+          excludedGroupKeys,
+        }),
+      }),
+    onSuccess: async (summary) => {
+      setSubmitError(null);
+      setSubmitMessage(
+        `批量提交成功：生成 ${summary.campaignsCount} 个推广系列、${summary.adGroupsCount} 个广告组，扣减配额 ${summary.totalDeploymentsAdsCount}。`
+      );
+      clearExcludedGroupKeys();
+      await queryClient.invalidateQueries({ queryKey: ["workspace", "init"] });
+      await queryClient.invalidateQueries({ queryKey: ["tasks", "list"] });
+      onSubmitted?.();
+    },
+    onError: (err) => {
+      setSubmitMessage(null);
+      setSubmitError(
+        err instanceof ApiProblemError ? err.message : "批量提交失败，请重试"
+      );
+    },
+  });
+
   if (!payload) {
     return null;
   }
 
   const isAppend = payload.entry.mode === "append";
   const isCbo = payload.campaign.budgetMode === "cbo";
+  const preview = previewQuery.data;
+  const platformCount = Math.max(1, payload.basic.platforms.length);
+  const pendingQuota = preview?.ok
+    ? preview.formula.adsCount * platformCount
+    : 0;
+  const quotaExceeded = pendingQuota > quota.remaining;
 
   function updateSplitRule<K extends keyof SplitRules>(
     key: K,
@@ -51,8 +102,6 @@ export function CompilePreviewPanel() {
       splitRules: { ...prev.splitRules, [key]: value },
     }));
   }
-
-  const preview = previewQuery.data;
 
   return (
     <aside className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -165,9 +214,16 @@ export function CompilePreviewPanel() {
               {preview.formula.adGroupsCount} · 广告 {preview.formula.adsCount}{" "}
               · 预计日预算 ${preview.formula.estimatedDailyBudgetUsd}
             </div>
+            <div
+              className={`mt-1 font-medium ${
+                quotaExceeded ? "text-rose-700" : "text-slate-700"
+              }`}
+            >
+              预计扣减月度配额：{pendingQuota}（当前剩余：{quota.remaining}）
+            </div>
           </div>
 
-          <ul className="max-h-96 space-y-2 overflow-y-auto pr-1">
+          <ul className="max-h-72 space-y-2 overflow-y-auto pr-1">
             {preview.adGroups.map((ag) => {
               const validations = preview.validationsByGroupKey[ag.key] ?? {};
               const excluded = excludedGroupKeys.includes(ag.key);
@@ -214,6 +270,35 @@ export function CompilePreviewPanel() {
               );
             })}
           </ul>
+
+          <button
+            type="button"
+            disabled={
+              submitMutation.isPending ||
+              quotaExceeded ||
+              preview.adGroups.length === 0
+            }
+            onClick={() => submitMutation.mutate()}
+            className="w-full rounded-lg bg-slate-900 px-4 py-2 text-xs font-medium text-white hover:bg-slate-800 disabled:opacity-50"
+          >
+            {submitMutation.isPending
+              ? "正在幂等提交并原子落库..."
+              : "提交批量创建任务"}
+          </button>
+        </div>
+      )}
+
+      {submitMessage && (
+        <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+          {submitMessage}
+        </div>
+      )}
+      {submitError && (
+        <div
+          role="alert"
+          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700"
+        >
+          {submitError}
         </div>
       )}
     </aside>

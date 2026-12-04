@@ -102,7 +102,7 @@ export function WorkspacePage({ workspace }: WorkspacePageProps) {
         </div>
 
         <div className="lg:col-span-5">
-          <CompilePreviewPanel />
+          <CompilePreviewPanel quota={workspace.quota} />
         </div>
       </div>
     </div>

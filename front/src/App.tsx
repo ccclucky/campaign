@@ -9,9 +9,10 @@ import type {
 import { AssetLibraryPage } from "@/features/assets/AssetLibraryPage";
 import { AuthPanel } from "@/features/auth/AuthPanel";
 import { HealthBanner } from "@/features/health/HealthBanner";
+import { TaskHistoryPage } from "@/features/tasks/TaskHistoryPage";
 import { WorkspacePage } from "@/features/workspace/WorkspacePage";
 
-type AppTab = "workspace" | "assets";
+type AppTab = "workspace" | "assets" | "tasks";
 
 function WorkspaceShell() {
   const queryClient = useQueryClient();
@@ -77,6 +78,17 @@ function WorkspaceShell() {
               >
                 个人资产库
               </button>
+              <button
+                type="button"
+                onClick={() => setActiveTab("tasks")}
+                className={`rounded-md px-3 py-1 font-medium ${
+                  activeTab === "tasks"
+                    ? "bg-slate-900 text-white"
+                    : "text-slate-700 hover:bg-slate-100"
+                }`}
+              >
+                历史任务
+              </button>
             </nav>
 
             <div className="flex items-center gap-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs">
@@ -117,8 +129,12 @@ function WorkspaceShell() {
         </div>
       ) : activeTab === "workspace" ? (
         <WorkspacePage workspace={workspaceQuery.data} />
-      ) : (
+      ) : activeTab === "assets" ? (
         <AssetLibraryPage workspace={workspaceQuery.data} />
+      ) : (
+        <TaskHistoryPage
+          onClonedToWorkspace={() => setActiveTab("workspace")}
+        />
       )}
     </main>
   );
